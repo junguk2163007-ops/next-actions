@@ -140,8 +140,8 @@ body:not(.inlist) #title{cursor:default}
     <h2 id="shT">실시간 동기화</h2>
     <div id="shOff" class="col" style="display:flex;flex-direction:column;gap:12px">
       <p>아이폰과 맥이 같은 목록을 실시간으로 공유해요.
-내 비공개 GitHub 저장소에 저장되고, 다른 기기에서는 연결 코드를 붙여넣으면 돼요.</p>
-      <textarea id="shIn" placeholder="연결 코드 붙여넣기&#10;또는  주인/저장소  토큰" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+내 비공개 GitHub 저장소에 저장돼요. 첫 기기는 토큰, 다른 기기는 연결 코드를 붙여넣으면 돼요.</p>
+      <textarea id="shIn" placeholder="토큰 붙여넣기&#10;(다른 기기는 연결 코드 붙여넣기)" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
       <div id="shErr"></div>
       <div class="btns"><button id="shClose1" class="btn" type="button">닫기</button><button id="shGo" class="btn pri" type="button">연결</button></div>
     </div>
@@ -317,7 +317,7 @@ function initRemote(){
 var artifactSync=false;
 
 /* ---------- 실시간 동기화 (내 비공개 GitHub 저장소 + 짧은 주기 확인) ---------- */
-var LS_GH='next-actions-gh', GH_POLL=3000;
+var LS_GH='next-actions-gh', GH_POLL=3000, DEF_OWNER='junguk2163007-ops', DEF_REPO='claude-private';
 var gh=null, ghSha=null, ghEtag=null, ghTimer=0, ghWgen=0, ghRun=0;
 function loadGh(){try{var c=JSON.parse(localStorage.getItem(LS_GH));return c&&c.o&&c.r&&c.t?c:null}catch(e){return null}}
 function saveGh(c){try{localStorage.setItem(LS_GH,JSON.stringify(c))}catch(e){}}
@@ -335,6 +335,8 @@ function parseConn(text){
   text=String(text||'').trim();if(!text) return null;
   var m=text.match(/na1\.[A-Za-z0-9_\-]+/);
   if(m) return fromCode(m[0].slice(4));
+  var only=text.match(/^(github_pat_[A-Za-z0-9_]+|ghp_[A-Za-z0-9]+)$/);
+  if(only) return {o:DEF_OWNER,r:DEF_REPO,t:only[1],p:'next-actions.json'};   // 토큰만 붙여넣으면 기본 비공개 저장소 사용
   var parts=text.split(/\s+/), repo=null, tok=null;
   parts.forEach(function(w){
     var u=w.match(/(?:github\.com\/)?([A-Za-z0-9-_.]+)\/([A-Za-z0-9-_.]+?)(?:\.git)?\/?$/);
