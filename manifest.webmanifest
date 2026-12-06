@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "다음 행동",
   "short_name": "다음 행동",
   "description": "지금 할 일을 한 줄씩 적는 Clear 스타일 제스처 투두",
@@ -6,6 +7,9 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone"],
+  "orientation": "portrait",
+  "categories": ["productivity"],
   "background_color": "#000000",
   "theme_color": "#000000",
   "icons": [
