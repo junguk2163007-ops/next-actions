@@ -4,6 +4,7 @@ Clear 스타일의 제스처 투두 웹앱. 지금 할 "다음 행동" 하나를
 
 - 배포: GitHub Pages (main 브랜치 / 루트) — `https://<계정>.github.io/next-actions/`
 - 앱처럼 실행: 아이폰은 Safari → 공유 → 홈 화면에 추가, 맥은 Safari → 파일 → Dock에 추가. 오프라인에서도 열린다(서비스 워커).
+- 맥에서도 아이폰 폭(430px) 한 열로 보인다. 효과음은 외부 음원 없이 Web Audio로 직접 합성(기본 켜짐).
 - 데이터: 기본은 기기별 localStorage 저장.
 
 ## 실시간 동기화 (선택)

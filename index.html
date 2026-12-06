@@ -23,7 +23,7 @@
 /* 한 화면 앱 · 검은 바탕 위에 빨강→노랑 행 · 제스처로 조작 */
 :root{
   --bg:#000; --ink:#fff; --mute:#8e8e93; --faint:#6e6e73;
-  --done-bg:#1c1c1e; --done-ink:#6e6e73; --ok:#34c759; --trash:#2c2c2e; --rh:64px;
+  --done-bg:#1c1c1e; --done-ink:#6e6e73; --ok:#34c759; --trash:#2c2c2e; --rh:64px; --maxw:430px;
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
   color-scheme:dark;
 }
@@ -36,7 +36,7 @@ img,svg{-webkit-user-drag:none}
 [hidden]{display:none!important}
 
 #app{height:100%;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
-#bar{flex:none;height:46px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+#bar{flex:none;width:100%;max-width:var(--maxw);margin:0 auto;height:46px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
 #bar button{font:inherit;background:none;border:0;color:var(--mute);padding:10px 8px;cursor:pointer;border-radius:8px;-webkit-tap-highlight-color:transparent;display:inline-flex;align-items:center}
 #bar button:focus-visible,#title:focus-visible{outline:2px solid #fff;outline-offset:1px}
 #back{justify-self:start;font-size:15px;visibility:hidden}
@@ -51,7 +51,8 @@ body:not(.inlist) #title{cursor:default}
 #snd[aria-pressed="false"] .w{display:none}
 
 #scroller{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;position:relative;-webkit-overflow-scrolling:touch;overscroll-behavior:none;padding-bottom:env(safe-area-inset-bottom)}
-#content{position:relative;min-height:100%;display:flex;flex-direction:column}
+#content{position:relative;min-height:100%;width:100%;max-width:var(--maxw);margin:0 auto;display:flex;flex-direction:column}
+@media (min-width:520px){#content{box-shadow:-1px 0 0 #1c1c1e,1px 0 0 #1c1c1e}#bar{border-radius:0}}
 #pull{position:absolute;left:0;right:0;top:0;height:0;overflow:hidden;display:flex;align-items:flex-end;justify-content:center}
 #pulltx{height:var(--rh);display:flex;align-items:center;font-size:16px;font-weight:600;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.18)}
 #stage{position:relative;flex:1 1 auto;display:flex;flex-direction:column}
@@ -232,7 +233,7 @@ function setSync(k){syncEl.textContent=SYNC[k]||'';syncEl.dataset.k=k}
 function commit(){
   S.rev=Math.max(Date.now(),S.rev+1);
   saveLocal();setUnsent(true);
-  if(remote){setSync('syncing');clearTimeout(remTimer);remTimer=setTimeout(flush,600);}
+  if(remote){setSync('syncing');clearTimeout(remTimer);remTimer=setTimeout(flush,350);}
 }
 function flush(){
   if(!remote) return;
@@ -317,7 +318,7 @@ function initRemote(){
 var artifactSync=false;
 
 /* ---------- 실시간 동기화 (내 비공개 GitHub 저장소 + 짧은 주기 확인) ---------- */
-var LS_GH='next-actions-gh', GH_POLL=3000, DEF_OWNER='junguk2163007-ops', DEF_REPO='claude-private';
+var LS_GH='next-actions-gh', GH_POLL=2000, DEF_OWNER='junguk2163007-ops', DEF_REPO='claude-private';
 var gh=null, ghSha=null, ghEtag=null, ghTimer=0, ghWgen=0, ghRun=0;
 function loadGh(){try{var c=JSON.parse(localStorage.getItem(LS_GH));return c&&c.o&&c.r&&c.t?c:null}catch(e){return null}}
 function saveGh(c){try{localStorage.setItem(LS_GH,JSON.stringify(c))}catch(e){}}
@@ -402,7 +403,8 @@ function ghPut(obj,n){
     return r.json().catch(function(){return {}}).then(function(j){throw new Error(errMsg(r.status,j))});
   });
 }
-function ghSchedule(ms){clearTimeout(ghTimer);if(gh) ghTimer=setTimeout(ghPoll,ms==null?GH_POLL:ms)}
+function ghDelay(){return (document.hasFocus&&document.hasFocus())?GH_POLL:6000}   // 화면을 보고 있을 때만 빠르게
+function ghSchedule(ms){clearTimeout(ghTimer);if(gh) ghTimer=setTimeout(ghPoll,ms==null?ghDelay():ms)}
 function ghPoll(){
   if(!gh) return;
   if(document.hidden||writing){ghSchedule();return;}
@@ -539,8 +541,8 @@ function setView(v){
   scroller.scrollTop=0;
   stage.classList.remove('in');void stage.offsetWidth;stage.classList.add('in');
 }
-function openList(id){setView({kind:'list',id:id})}
-function goHome(){setView({kind:'home'})}
+function openList(id){sfx('open');setView({kind:'list',id:id})}
+function goHome(){sfx('back');setView({kind:'home'})}
 
 /* ---------- 동작 ---------- */
 var undoSnap=null, toastTimer=0;
@@ -551,7 +553,7 @@ function snap(msg){
 }
 function undo(){
   if(!undoSnap) return;
-  var s=undoSnap;undoSnap=null;
+  var s=undoSnap;undoSnap=null;sfx('undo',2);
   toastEl.classList.remove('on');
   S.lists=JSON.parse(s.lists);
   commit();
@@ -562,8 +564,9 @@ function toggleDone(id){
   if(i<0||view.kind==='home') return;
   var it=a.splice(i,1)[0];
   it.d=!it.d;
-  if(it.d) a.push(it); else a.splice(a.filter(function(x){return !x.d}).length,0,it);
-  sfx(it.d?'done':'tap');
+  var pos=i;
+  if(it.d) a.push(it); else {pos=a.filter(function(x){return !x.d}).length;a.splice(pos,0,it);}
+  sfx(it.d?'done':'undone',pos);
   commit();render();
 }
 function removeItem(id){
@@ -577,7 +580,7 @@ function removeItem(id){
 function clearDone(){
   var a=arr(), n=a.filter(function(x){return x.d}).length;
   if(!n) return;
-  snap('완료한 '+n+'개를 지웠어요');
+  snap('완료한 '+n+'개를 지웠어요');sfx('clear');
   var keep=a.filter(function(x){return !x.d});
   a.length=0;keep.forEach(function(x){a.push(x)});
   commit();render();
@@ -654,9 +657,9 @@ function startTitleEdit(){
   inp.focus();inp.select();
 }
 
-/* ---------- 소리 (기본 꺼짐) ---------- */
-var soundOn=false, AC=null;
-try{soundOn=localStorage.getItem(LS_SND)==='1'}catch(e){}
+/* ---------- 소리 · 햅틱 (효과음은 전부 직접 합성 · 외부 음원 없음) ---------- */
+var soundOn=true, AC=null, MASTER=null, NOISE=null;
+try{soundOn=localStorage.getItem(LS_SND)!=='0'}catch(e){}
 function syncSndBtn(){
   sndBtn.setAttribute('aria-pressed',String(soundOn));
   sndBtn.setAttribute('aria-label',soundOn?'소리 끄기':'소리 켜기');
@@ -672,28 +675,94 @@ function haptic(){
     hapEl.click();
   }catch(e){}
 }
-function sfx(kind){
-  haptic();
-  if(!soundOn) return;
+function audio(){
+  if(AC) return AC;
+  var C=window.AudioContext||window.webkitAudioContext;if(!C) return null;
+  try{ if(navigator.audioSession) navigator.audioSession.type='transient'; }catch(e){}   // 아이폰: 무음 스위치·다른 앱 소리와 덜 부딪히게
+  AC=new C({latencyHint:'interactive'});
+  var comp=AC.createDynamicsCompressor();
+  comp.threshold.value=-16;comp.knee.value=20;comp.ratio.value=5;comp.attack.value=0.003;comp.release.value=0.2;
+  MASTER=AC.createGain();MASTER.gain.value=1.0;MASTER.connect(comp);comp.connect(AC.destination);
+  var n=AC.createBuffer(1,AC.sampleRate,AC.sampleRate),d=n.getChannelData(0);
+  for(var i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+  NOISE=n;
+  return AC;
+}
+function unlockAudio(){
+  var a=audio();if(!a) return;
+  if(a.state!=='running'){
+    try{a.resume()}catch(e){}
+    try{var b=a.createBuffer(1,1,22050),sr=a.createBufferSource();sr.buffer=b;sr.connect(a.destination);sr.start(0);}catch(e){}  // iOS 잠금 해제용 무음
+  }
+}
+['touchstart','touchend','pointerdown','keydown','click'].forEach(function(n){document.addEventListener(n,unlockAudio,{passive:true,capture:true})});
+
+function env(g,t,peak,att,dec){
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.linearRampToValueAtTime(peak,t+att);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+att+dec);
+}
+function osc(type,f0,f1,t,dur,peak,att,dest){
+  var o=AC.createOscillator(),g=AC.createGain();
+  o.type=type;o.frequency.setValueAtTime(f0,t);
+  if(f1&&f1!==f0) o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  env(g,t,peak,att||0.004,dur);
+  o.connect(g);g.connect(dest||MASTER);o.start(t);o.stop(t+dur+0.06);
+}
+function bell(f,t,peak,dur){           /* 마림바·벨 느낌: 기본음 + 짧게 사라지는 배음 */
+  osc('sine',f,0,t,dur,peak,0.004);
+  osc('triangle',f*2,0,t,dur*0.55,peak*0.28,0.003);
+  osc('sine',f*3.01,0,t,dur*0.3,peak*0.12,0.002);
+  osc('sine',f*5.4,0,t,dur*0.12,peak*0.05,0.001);
+}
+function whoosh(t,dur,f0,f1,peak,q){   /* 종이 스치는 소리 */
+  var sr=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();
+  sr.buffer=NOISE;sr.loop=true;
+  f.type='bandpass';f.Q.value=q||1;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  env(g,t,peak,dur*0.25,dur*0.75);
+  sr.connect(f);f.connect(g);g.connect(MASTER);sr.start(t,Math.random()*0.4);sr.stop(t+dur+0.06);
+}
+var PENT=[0,2,4,7,9];                  /* 5음계: 어느 음을 겹쳐도 불협화음이 안 남 */
+function pitch(pos){                   /* 위쪽 행일수록 높은 음 */
+  var st=Math.max(0,Math.min(11,11-(pos|0)));
+  return 329.63*Math.pow(2,(PENT[st%5]+12*Math.floor(st/5))/12);
+}
+function play(kind,pos){
   try{
-    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
-    if(AC.state==='suspended') AC.resume();
-    var notes={done:[659,880],add:[523,659],del:[196],tap:[440]}[kind]||[440], t=AC.currentTime;
-    notes.forEach(function(f,i){
-      var o=AC.createOscillator(), gn=AC.createGain(), s=t+i*0.07;
-      o.type='sine';o.frequency.value=f;
-      gn.gain.setValueAtTime(0.0001,s);
-      gn.gain.linearRampToValueAtTime(0.12,s+0.01);
-      gn.gain.exponentialRampToValueAtTime(0.0005,s+0.24);
-      o.connect(gn);gn.connect(AC.destination);o.start(s);o.stop(s+0.26);
-    });
+    var t=AC.currentTime+0.005, f=pitch(pos);
+    switch(kind){
+      case 'done':   bell(f,t,0.55,0.75);bell(f*1.5,t+0.085,0.4,0.7);osc('sine',950,520,t,0.05,0.14,0.002);break;
+      case 'undone': bell(f*1.5,t,0.34,0.42);bell(f,t+0.085,0.32,0.48);break;
+      case 'add':    osc('sine',320,900,t,0.17,0.5,0.006);bell(740,t+0.1,0.34,0.5);break;
+      case 'del':    whoosh(t,0.28,3800,450,0.9,0.9);osc('sine',150,58,t,0.16,0.5,0.004);break;
+      case 'clear':  whoosh(t,0.45,4400,330,1.0,0.8);osc('sine',165,52,t+0.05,0.22,0.45,0.004);break;
+      case 'tick':   osc('sine',1900,1300,t,0.04,0.95,0.001);break;
+      case 'tick2':  osc('sine',2300,1500,t,0.045,0.95,0.001);osc('sine',1150,750,t,0.07,0.5,0.001);break;
+      case 'tap':    osc('sine',540,330,t,0.09,0.95,0.002);whoosh(t,0.04,3200,2100,0.4,2);break;
+      case 'pick':   osc('sine',430,780,t,0.09,0.95,0.003);break;
+      case 'step':   osc('triangle',f,0,t,0.11,0.95,0.002);break;
+      case 'open':   whoosh(t,0.24,500,2600,1.0,0.9);break;
+      case 'back':   whoosh(t,0.24,2600,500,1.0,0.9);break;
+      case 'undo':   bell(f*1.5,t,0.34,0.38);bell(f*2,t+0.075,0.3,0.42);break;
+    }
   }catch(e){}
+}
+function sfx(kind,pos){
+  if(kind!=='open'&&kind!=='back') haptic();
+  if(!soundOn) return;
+  var a=audio();if(!a) return;
+  if(a.state!=='running'){
+    var p=a.resume();
+    if(p&&p.then) p.then(function(){play(kind,pos)},function(){});
+    return;
+  }
+  play(kind,pos);
 }
 sndBtn.addEventListener('click',function(){
   soundOn=!soundOn;
   try{localStorage.setItem(LS_SND,soundOn?'1':'0')}catch(e){}
   syncSndBtn();
-  if(soundOn) sfx('done');
+  if(soundOn) sfx('done',3);
 });
 
 /* ---------- 제스처 ---------- */
@@ -754,7 +823,9 @@ function swipeTo(el,dx,st){
   var p=Math.min(Math.abs(dx)/SW_TH,1);
   el.ck.style.opacity=dx>0?p:0;el.xx.style.opacity=dx<0?p:0;
   el.ck.style.transform=el.xx.style.transform='scale('+(0.6+0.4*p)+')';
+  var was=!!st.armed;
   st.armed=Math.abs(dx)>=SW_TH&&!(view.kind==='home'&&dx>0);
+  if(st.armed&&!was) sfx('tick');
 }
 function resetBg(el){el.ck.style.opacity=0;el.xx.style.opacity=0;}
 function endSwipe(el,id,st){
@@ -774,17 +845,20 @@ function endSwipe(el,id,st){
 }
 
 /* 당기기 */
+var pullAdd=false, pullBack=false;
 function setPull(off){
   pullOff=off;
   stage.style.transition='none';stage.style.transform='translateY('+off+'px)';
   pullEl.style.transition='none';pullEl.style.height=off+'px';
   pullEl.style.background=colorAt(0,activeCount()+1);
   var back=view.kind==='list'&&off>=TH_BACK, add=off>=TH_ADD, home=view.kind==='home';
+  if(back&&!pullBack) sfx('tick2'); else if(add&&!pullAdd&&!back) sfx('tick');
+  pullBack=back;pullAdd=add;
   pullTx.textContent=back?'놓으면 목록으로':add?(home?'놓으면 새 목록':'놓으면 새 항목'):(home?'당겨서 새 목록':'당겨서 새 항목');
   pullTx.style.opacity=Math.min(off/TH_ADD,1);
 }
 function endPull(){
-  var off=pullOff;pullOff=0;
+  var off=pullOff;pullOff=0;pullAdd=false;pullBack=false;
   stage.style.transition='transform .26s cubic-bezier(.2,.8,.2,1)';stage.style.transform='';
   pullEl.style.transition='height .26s cubic-bezier(.2,.8,.2,1)';pullEl.style.height='0px';
   setTimeout(function(){stage.style.transition='';pullEl.style.transition='';},300);
@@ -800,7 +874,7 @@ function beginDrag(G){
   G.maxIdx=m.filter(function(r){return !r.d}).length-1;
   G.el.classList.add('dragging');
   G.el.style.transform='translateY('+(i*RH)+'px) scale(1.03)';
-  try{if(navigator.vibrate) navigator.vibrate(8)}catch(e){}
+  sfx('pick');
   G.raf=requestAnimationFrame(function loop(){
     if(g!==G||G.mode!=='drag') return;
     var r=scroller.getBoundingClientRect(), v=0;
@@ -817,7 +891,7 @@ function dragTo(G,y){
   var ni=Math.max(0,Math.min(G.maxIdx,Math.round(top/RH)));
   if(ni!==G.idx){
     var a=arr(), it=a.splice(G.idx,1)[0];
-    a.splice(ni,0,it);G.idx=ni;render();
+    a.splice(ni,0,it);G.idx=ni;sfx('step',ni);render();
   }
 }
 function endDrag(G){
@@ -947,6 +1021,13 @@ document.addEventListener('dragstart',function(e){e.preventDefault()});
 if('serviceWorker' in navigator&&window.isSecureContext){
   window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 }
+
+try{
+  if(window.matchMedia&&matchMedia('(display-mode: standalone)').matches&&window.outerWidth>760&&window.resizeTo&&!sessionStorage.getItem('na-sized')){
+    sessionStorage.setItem('na-sized','1');
+    window.resizeTo(430,Math.min(screen.availHeight||900,900));
+  }
+}catch(e){}
 
 /* ---------- 시작 ---------- */
 syncSndBtn();
