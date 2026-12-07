@@ -49,6 +49,8 @@ body:not(.inlist) #title{cursor:default}
 #sync:focus-visible{outline:2px solid #fff}
 #snd[aria-pressed="true"] .x{display:none}
 #snd[aria-pressed="false"] .w{display:none}
+#snd{position:relative}
+#snd[data-mode="follow"]::after{content:"";position:absolute;right:6px;top:9px;width:6px;height:6px;border-radius:50%;background:#ff9f0a}
 
 #scroller{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;position:relative;-webkit-overflow-scrolling:touch;overscroll-behavior:none;padding-bottom:env(safe-area-inset-bottom)}
 #content{position:relative;min-height:100%;width:100%;max-width:var(--maxw);margin:0 auto;display:flex;flex-direction:column}
@@ -88,6 +90,7 @@ body:not(.inlist) #title{cursor:default}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,24px);opacity:0;pointer-events:none;display:flex;gap:14px;align-items:center;background:#2c2c2e;color:#fff;font-size:14px;padding:11px 16px;border-radius:999px;transition:.22s;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:nowrap}
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #toast button{font:inherit;background:none;border:0;color:#ffd60a;font-weight:600;cursor:pointer;padding:0}
+#toast.note button{display:none}
 #toast button:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:4px}
 
 #sheet{position:fixed;inset:0;z-index:30;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
@@ -545,11 +548,11 @@ function openList(id){sfx('open');setView({kind:'list',id:id})}
 function goHome(){sfx('back');setView({kind:'home'})}
 
 /* ---------- 동작 ---------- */
-var undoSnap=null, toastTimer=0;
+var undoSnap=null, toastTimer=0, noteTimer=0;
 function snap(msg){
   undoSnap={lists:JSON.stringify(S.lists),view:{kind:view.kind,id:view.id}};
-  toastTx.textContent=msg;toastEl.classList.add('on');
-  clearTimeout(toastTimer);toastTimer=setTimeout(function(){toastEl.classList.remove('on')},5000);
+  toastTx.textContent=msg;toastEl.classList.remove('note');toastEl.classList.add('on');
+  clearTimeout(noteTimer);clearTimeout(toastTimer);toastTimer=setTimeout(function(){toastEl.classList.remove('on')},5000);
 }
 function undo(){
   if(!undoSnap) return;
@@ -658,11 +661,23 @@ function startTitleEdit(){
 }
 
 /* ---------- 소리 · 햅틱 (효과음은 전부 직접 합성 · 외부 음원 없음) ---------- */
-var soundOn=true, AC=null, MASTER=null, NOISE=null;
-try{soundOn=localStorage.getItem(LS_SND)!=='0'}catch(e){}
+/* 아이폰 스피커는 400Hz 아래가 거의 안 나온다 → 모든 소리를 700Hz~5kHz 중심으로 설계하고, 마스터에 메이크업 게인+리미터를 둔다.
+   소리 모드: loud(무음 스위치가 켜져 있어도 재생, 기본) · follow(무음 스위치를 따름, 다른 앱 소리와 섞임) · off */
+var LS_SND2='next-actions-sound2', sndMode='loud', AC=null, MASTER=null, DRY=null, OUT=null, NOISE=null;
+try{
+  var sm=localStorage.getItem(LS_SND2);
+  if(sm==='loud'||sm==='follow'||sm==='off') sndMode=sm;
+  else if(localStorage.getItem(LS_SND)==='0') sndMode='off';      // 예전 설정(소리 끔)을 이어받음
+}catch(e){}
+function soundOn(){return sndMode!=='off'}
+var SND_LABEL={loud:'소리 켜짐 · 무음 모드에서도 들려요',follow:'소리 켜짐 · 무음 스위치를 따라요',off:'소리 꺼짐'};
 function syncSndBtn(){
-  sndBtn.setAttribute('aria-pressed',String(soundOn));
-  sndBtn.setAttribute('aria-label',soundOn?'소리 끄기':'소리 켜기');
+  sndBtn.setAttribute('aria-pressed',String(soundOn()));
+  sndBtn.setAttribute('aria-label',SND_LABEL[sndMode]);
+  sndBtn.dataset.mode=sndMode;
+}
+function applySession(){   // iOS 16.4+ Safari: playback 이어야 무음 스위치를 무시한다 (기본 ambient 는 무음 스위치에 막힘)
+  try{ if(navigator.audioSession) navigator.audioSession.type=(sndMode==='loud'?'playback':'ambient'); }catch(e){}
 }
 var hapEl=null;
 function haptic(){
@@ -678,17 +693,23 @@ function haptic(){
 function audio(){
   if(AC) return AC;
   var C=window.AudioContext||window.webkitAudioContext;if(!C) return null;
-  try{ if(navigator.audioSession) navigator.audioSession.type='transient'; }catch(e){}   // 아이폰: 무음 스위치·다른 앱 소리와 덜 부딪히게
+  applySession();
   AC=new C({latencyHint:'interactive'});
-  var comp=AC.createDynamicsCompressor();
-  comp.threshold.value=-16;comp.knee.value=20;comp.ratio.value=5;comp.attack.value=0.003;comp.release.value=0.2;
-  MASTER=AC.createGain();MASTER.gain.value=1.0;MASTER.connect(comp);comp.connect(AC.destination);
+  var comp=AC.createDynamicsCompressor();      // 겹친 소리를 눌러서 평균 음량을 키움
+  comp.threshold.value=-20;comp.knee.value=14;comp.ratio.value=6;comp.attack.value=0.002;comp.release.value=0.14;
+  var mk=AC.createGain();mk.gain.value=1.45;     // 메이크업 게인
+  var lim=AC.createDynamicsCompressor();       // 마지막 리미터: 찌그러짐 방지
+  lim.threshold.value=-6;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.001;lim.release.value=0.06;
+  MASTER=AC.createGain();MASTER.gain.value=1.0;
+  DRY=AC.createGain();DRY.gain.value=0.6;       // 짧은 소리(톡·틱)는 컴프레서를 거치지 않는 경로: 눌리지 않고 또렷하게
+  MASTER.connect(comp);comp.connect(mk);DRY.connect(mk);mk.connect(lim);lim.connect(AC.destination);OUT=MASTER;
   var n=AC.createBuffer(1,AC.sampleRate,AC.sampleRate),d=n.getChannelData(0);
   for(var i=0;i<d.length;i++) d[i]=Math.random()*2-1;
   NOISE=n;
   return AC;
 }
 function unlockAudio(){
+  if(!soundOn()) return;
   var a=audio();if(!a) return;
   if(a.state!=='running'){
     try{a.resume()}catch(e){}
@@ -696,6 +717,7 @@ function unlockAudio(){
   }
 }
 ['touchstart','touchend','pointerdown','keydown','click'].forEach(function(n){document.addEventListener(n,unlockAudio,{passive:true,capture:true})});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&AC&&AC.state!=='running'&&soundOn()){try{AC.resume()}catch(e){}}});
 
 function env(g,t,peak,att,dec){
   g.gain.setValueAtTime(0.0001,t);
@@ -707,49 +729,52 @@ function osc(type,f0,f1,t,dur,peak,att,dest){
   o.type=type;o.frequency.setValueAtTime(f0,t);
   if(f1&&f1!==f0) o.frequency.exponentialRampToValueAtTime(f1,t+dur);
   env(g,t,peak,att||0.004,dur);
-  o.connect(g);g.connect(dest||MASTER);o.start(t);o.stop(t+dur+0.06);
+  o.connect(g);g.connect(dest||OUT);o.start(t);o.stop(t+dur+0.06);
 }
-function bell(f,t,peak,dur){           /* 마림바·벨 느낌: 기본음 + 짧게 사라지는 배음 */
-  osc('sine',f,0,t,dur,peak,0.004);
-  osc('triangle',f*2,0,t,dur*0.55,peak*0.28,0.003);
-  osc('sine',f*3.01,0,t,dur*0.3,peak*0.12,0.002);
-  osc('sine',f*5.4,0,t,dur*0.12,peak*0.05,0.001);
+function bell(f,t,peak,dur){           /* 마림바·벨 느낌: 기본음 + 짧게 사라지는 배음 (배음이 1~5kHz 에 걸려 폰 스피커에서도 또렷) */
+  osc('sine',f,0,t,dur,peak,0.003);
+  osc('sine',f*2,0,t,dur*0.6,peak*0.55,0.002);
+  osc('triangle',f*3.01,0,t,dur*0.35,peak*0.3,0.002);
+  osc('sine',f*5.4,0,t,dur*0.15,peak*0.14,0.001);
 }
-function whoosh(t,dur,f0,f1,peak,q){   /* 종이 스치는 소리 */
+function noiseBand(t,dur,f0,f1,peak,q,att){   /* 대역 통과 잡음: 종이 스치는 소리 · 클릭 */
   var sr=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();
   sr.buffer=NOISE;sr.loop=true;
   f.type='bandpass';f.Q.value=q||1;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+dur);
-  env(g,t,peak,dur*0.25,dur*0.75);
-  sr.connect(f);f.connect(g);g.connect(MASTER);sr.start(t,Math.random()*0.4);sr.stop(t+dur+0.06);
+  env(g,t,peak,att==null?dur*0.25:att,dur*(att==null?0.75:1));
+  sr.connect(f);f.connect(g);g.connect(OUT);sr.start(t,Math.random()*0.4);sr.stop(t+dur+0.06);
 }
+function click(t,peak,f){noiseBand(t,0.03,f||3800,f?f*0.8:3000,peak,2.5,0.0008);}
 var PENT=[0,2,4,7,9];                  /* 5음계: 어느 음을 겹쳐도 불협화음이 안 남 */
-function pitch(pos){                   /* 위쪽 행일수록 높은 음 */
+function pitch(pos){                   /* 위쪽 행일수록 높은 음 (C5~D7 부근 → 폰 스피커가 잘 내는 대역) */
   var st=Math.max(0,Math.min(11,11-(pos|0)));
-  return 329.63*Math.pow(2,(PENT[st%5]+12*Math.floor(st/5))/12);
+  return 523.25*Math.pow(2,(PENT[st%5]+12*Math.floor(st/5))/12);
 }
+var SHORT={tick:1,tick2:1,tap:1,pick:1,step:1};
 function play(kind,pos){
   try{
     var t=AC.currentTime+0.005, f=pitch(pos);
+    OUT=SHORT[kind]?DRY:MASTER;
     switch(kind){
-      case 'done':   bell(f,t,0.55,0.75);bell(f*1.5,t+0.085,0.4,0.7);osc('sine',950,520,t,0.05,0.14,0.002);break;
-      case 'undone': bell(f*1.5,t,0.34,0.42);bell(f,t+0.085,0.32,0.48);break;
-      case 'add':    osc('sine',320,900,t,0.17,0.5,0.006);bell(740,t+0.1,0.34,0.5);break;
-      case 'del':    whoosh(t,0.28,3800,450,0.9,0.9);osc('sine',150,58,t,0.16,0.5,0.004);break;
-      case 'clear':  whoosh(t,0.45,4400,330,1.0,0.8);osc('sine',165,52,t+0.05,0.22,0.45,0.004);break;
-      case 'tick':   osc('sine',1900,1300,t,0.04,0.95,0.001);break;
-      case 'tick2':  osc('sine',2300,1500,t,0.045,0.95,0.001);osc('sine',1150,750,t,0.07,0.5,0.001);break;
-      case 'tap':    osc('sine',540,330,t,0.09,0.95,0.002);whoosh(t,0.04,3200,2100,0.4,2);break;
-      case 'pick':   osc('sine',430,780,t,0.09,0.95,0.003);break;
-      case 'step':   osc('triangle',f,0,t,0.11,0.95,0.002);break;
-      case 'open':   whoosh(t,0.24,500,2600,1.0,0.9);break;
-      case 'back':   whoosh(t,0.24,2600,500,1.0,0.9);break;
-      case 'undo':   bell(f*1.5,t,0.34,0.38);bell(f*2,t+0.075,0.3,0.42);break;
+      case 'done':   bell(f,t,0.5,0.8);bell(f*1.5,t+0.075,0.4,0.75);click(t,0.5,4200);break;
+      case 'undone': bell(f*1.5,t,0.42,0.45);bell(f,t+0.08,0.42,0.5);break;
+      case 'add':    osc('sine',700,1900,t,0.16,0.5,0.005);bell(1319,t+0.1,0.4,0.55);break;
+      case 'del':    noiseBand(t,0.3,5200,900,1.0,1.1);osc('triangle',560,230,t,0.14,0.7,0.003);osc('sine',1700,800,t,0.1,0.6,0.003);break;
+      case 'clear':  noiseBand(t,0.5,5600,800,1.0,1.0);osc('triangle',620,210,t+0.04,0.2,0.6,0.003);bell(1760,t+0.2,0.3,0.4);break;
+      case 'tick':   osc('sine',2600,1900,t,0.15,1.6,0.0008);osc('triangle',1300,950,t,0.12,0.9,0.0008);click(t,1.2,4500);break;
+      case 'tick2':  osc('sine',3000,2100,t,0.16,1.6,0.0008);osc('sine',1500,1050,t,0.22,1.1,0.0008);click(t,1.2,5000);break;
+      case 'tap':    osc('triangle',1250,760,t,0.2,1.6,0.001);osc('sine',2500,1500,t,0.1,0.8,0.001);click(t,1.2,4000);break;
+      case 'pick':   osc('triangle',800,1500,t,0.22,1.5,0.002);osc('sine',1600,3000,t,0.14,0.7,0.002);click(t,0.9,3500);break;
+      case 'step':   osc('triangle',f*2,0,t,0.24,1.5,0.001);osc('sine',f*4,0,t,0.13,0.8,0.001);click(t,0.6,4500);break;
+      case 'open':   noiseBand(t,0.26,900,3800,0.7,1.2);osc('sine',900,1700,t,0.12,0.3,0.01);break;
+      case 'back':   noiseBand(t,0.26,3800,900,0.7,1.2);osc('sine',1700,900,t,0.12,0.3,0.01);break;
+      case 'undo':   bell(f*1.5,t,0.42,0.4);bell(f*2,t+0.07,0.38,0.45);break;
     }
   }catch(e){}
 }
 function sfx(kind,pos){
   if(kind!=='open'&&kind!=='back') haptic();
-  if(!soundOn) return;
+  if(!soundOn()) return;
   var a=audio();if(!a) return;
   if(a.state!=='running'){
     var p=a.resume();
@@ -758,11 +783,17 @@ function sfx(kind,pos){
   }
   play(kind,pos);
 }
+function note(msg){     /* 잠깐 뜨는 안내 (되돌리기 버튼 없음) */
+  toastTx.textContent=msg;toastEl.classList.add('note','on');
+  clearTimeout(toastTimer);clearTimeout(noteTimer);
+  noteTimer=setTimeout(function(){toastEl.classList.remove('on');},2400);
+}
+window.__na={sfx:sfx};   /* 테스트용: 효과음 렌더 분석(tests/sound.test.js) */
 sndBtn.addEventListener('click',function(){
-  soundOn=!soundOn;
-  try{localStorage.setItem(LS_SND,soundOn?'1':'0')}catch(e){}
-  syncSndBtn();
-  if(soundOn) sfx('done',3);
+  sndMode=sndMode==='loud'?'follow':sndMode==='follow'?'off':'loud';
+  try{localStorage.setItem(LS_SND2,sndMode)}catch(e){}
+  applySession();syncSndBtn();note(SND_LABEL[sndMode]);
+  if(soundOn()) sfx('done',3);
 });
 
 /* ---------- 제스처 ---------- */
