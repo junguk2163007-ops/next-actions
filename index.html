@@ -227,16 +227,16 @@ function model(){
 }
 
 /* ---------- 저장 · 동기화 ---------- */
-var remote=null, writing=false, dirty=false, remTimer=0, pending=null;
+var remote=null, writing=false, dirty=false, remTimer=0, pending=null, lastAct=Date.now(), lastTouch=Date.now();
 var SYNC={local:'동기화 켜기',syncing:'저장 중…',synced:'동기화됨',error:'동기화 실패',slow:'연결 확인 중…',offline:'오프라인'};
 var lastErr='', LS_UN='next-actions-unsent', unsent=false;
 try{unsent=localStorage.getItem(LS_UN)==='1'}catch(e){}
 function setUnsent(v){unsent=v;try{localStorage.setItem(LS_UN,v?'1':'0')}catch(e){}}
 function setSync(k){syncEl.textContent=SYNC[k]||'';syncEl.dataset.k=k}
 function commit(){
-  S.rev=Math.max(Date.now(),S.rev+1);
+  S.rev=Math.max(Date.now(),S.rev+1);lastAct=Date.now();
   saveLocal();setUnsent(true);
-  if(remote){setSync('syncing');clearTimeout(remTimer);remTimer=setTimeout(flush,350);}
+  if(remote){setSync('syncing');clearTimeout(remTimer);remTimer=setTimeout(flush,150);}
 }
 function flush(){
   if(!remote) return;
@@ -268,7 +268,7 @@ function adopt(d){
 var ghKnown=0;
 function integrate(d){
   var c=clean(d);if(!c) return;
-  ghKnown=c.rev;
+  ghKnown=c.rev;lastAct=Date.now();
   if(c.rev>S.rev){
     if(unsent){S=unionLists(c,S.lists);commit();}
     else{S=c;saveLocal();}
@@ -321,7 +321,7 @@ function initRemote(){
 var artifactSync=false;
 
 /* ---------- 실시간 동기화 (내 비공개 GitHub 저장소 + 짧은 주기 확인) ---------- */
-var LS_GH='next-actions-gh', GH_POLL=2000, DEF_OWNER='junguk2163007-ops', DEF_REPO='claude-private';
+var LS_GH='next-actions-gh', GH_POLL=2500, GH_FAST=1000, DEF_OWNER='junguk2163007-ops', DEF_REPO='claude-private';
 var gh=null, ghSha=null, ghEtag=null, ghTimer=0, ghWgen=0, ghRun=0;
 function loadGh(){try{var c=JSON.parse(localStorage.getItem(LS_GH));return c&&c.o&&c.r&&c.t?c:null}catch(e){return null}}
 function saveGh(c){try{localStorage.setItem(LS_GH,JSON.stringify(c))}catch(e){}}
@@ -390,7 +390,7 @@ function ghPut(obj,n){
   if(ghSha) body.sha=ghSha;
   ghWgen++;
   return fetch(ghUrl(),{method:'PUT',headers:ghHead({'Content-Type':'application/json'}),body:JSON.stringify(body),cache:'no-store'}).then(function(r){
-    if(r.ok) return r.json().then(function(j){ghSha=(j.content&&j.content.sha)||null;ghEtag=null;lastErr='';ghKnown=obj.rev;});
+    if(r.ok) return r.json().then(function(j){ghSha=(j.content&&j.content.sha)||null;ghEtag=ghSha?'"'+ghSha+'"':null;lastErr='';ghKnown=obj.rev;});
     if((r.status===409||r.status===422)&&n<3){
       ghEtag=null;
       return ghGet().then(function(res){
@@ -406,7 +406,14 @@ function ghPut(obj,n){
     return r.json().catch(function(){return {}}).then(function(j){throw new Error(errMsg(r.status,j))});
   });
 }
-function ghDelay(){return (document.hasFocus&&document.hasFocus())?GH_POLL:6000}   // 화면을 보고 있을 때만 빠르게
+/* 적응형 폴링: 최근 2분 안에 어느 기기에서든 바뀐 적이 있으면 1초, 10분 안에 만졌으면 2.5초, 그 외 6초 (304는 한도·데이터 거의 안 씀) */
+function ghDelay(){
+  if(!(document.hasFocus&&document.hasFocus())) return 6000;
+  var now=Date.now();
+  if(now-lastAct<120000) return GH_FAST;
+  if(now-lastTouch<600000) return GH_POLL;
+  return 6000;
+}
 function ghSchedule(ms){clearTimeout(ghTimer);if(gh) ghTimer=setTimeout(ghPoll,ms==null?ghDelay():ms)}
 function ghPoll(){
   if(!gh) return;
@@ -441,6 +448,7 @@ document.addEventListener('visibilitychange',function(){if(gh&&!document.hidden)
 window.addEventListener('online',function(){if(gh){clearTimeout(ghTimer);ghPoll();}});
 window.addEventListener('focus',function(){if(gh){clearTimeout(ghTimer);ghPoll();}});
 window.addEventListener('pageshow',function(){if(gh){clearTimeout(ghTimer);ghPoll();}});
+['pointerdown','touchstart','keydown','wheel'].forEach(function(n){document.addEventListener(n,function(){lastTouch=Date.now()},{passive:true,capture:true})});
 
 /* 설정 시트 */
 var sheet=$('#sheet'), shOff=$('#shOff'), shOn=$('#shOn'), shIn=$('#shIn'), shErr=$('#shErr'), shErr2=$('#shErr2'), shInfo=$('#shInfo'), shGo=$('#shGo'), sheetOpen=false;
@@ -788,7 +796,7 @@ function note(msg){     /* 잠깐 뜨는 안내 (되돌리기 버튼 없음) */
   clearTimeout(toastTimer);clearTimeout(noteTimer);
   noteTimer=setTimeout(function(){toastEl.classList.remove('on');},2400);
 }
-window.__na={sfx:sfx};   /* 테스트용: 효과음 렌더 분석(tests/sound.test.js) */
+window.__na={sfx:sfx,age:function(ms){lastAct-=ms;lastTouch-=ms}};   /* 테스트용: 효과음 렌더 분석(tests/sound.test.js) */
 sndBtn.addEventListener('click',function(){
   sndMode=sndMode==='loud'?'follow':sndMode==='follow'?'off':'loud';
   try{localStorage.setItem(LS_SND2,sndMode)}catch(e){}
