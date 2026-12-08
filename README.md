@@ -18,17 +18,20 @@ The interface is deliberately narrow (a single 430 px column, even on a desktop 
   - Long-press and drag to reorder
   - Built-in undo for accidental deletions and keyboard shortcuts on desktop
 - **Offline by default** — a service worker precaches the app shell and serves it cache-first, so the app still opens and works with no network. Only same-origin app files are cached; sync requests pass straight through.
-- **Synthesized sound feedback** — every effect is generated at runtime with the Web Audio API. No audio files are downloaded, and sound can be muted in the app.
+- **Synthesized sound feedback** — every effect is generated at runtime with the Web Audio API (no audio files). Tuned for the iPhone speaker (700 Hz–5 kHz, limiter + make-up gain). The speaker button cycles *on (plays even in silent mode)* → *on (follows the silent switch)* → *off*.
 - **Local-first storage** — lists persist per device in `localStorage`.
-- **Optional real-time sync, on your own infrastructure** — the app writes its state to a JSON file in a **private** GitHub repository you choose. It polls every 3 seconds using `ETag` / `If-None-Match`, so an unchanged file comes back as `304 Not Modified` and costs no API quota. Public repositories are rejected by the app.
+- **Optional real-time sync, on your own infrastructure** — the app writes its state to a JSON file in a **private** GitHub repository you choose. It polls adaptively (1 s for two minutes after any change, then 2.5 s, then 6 s; paused while the page is hidden) using `ETag` / `If-None-Match`, so an unchanged file comes back as `304 Not Modified` and costs no API quota. Public repositories are rejected by the app.
 - **No third-party services** — no analytics, no backend, no sign-in. A sync token, if you use one, is kept only in that device's `localStorage`.
 
 ## Install it as an app
 
 - **iPhone (Safari):** Share → **Add to Home Screen**
-- **Mac (Safari):** File → **Add to Dock**
+- **Mac (Safari 17+):** File → **Add to Dock**, then drag the window narrower once — macOS remembers the size
+- **Mac (Chrome):** `open -na "Google Chrome" --args --app=https://junguk2163007-ops.github.io/next-actions/ --window-size=430,900`
 
-Both launch it full-screen, without browser chrome.
+Both launch it without browser chrome. On a wide window the app stays a centred 430 px column.
+
+Note: on iOS a home-screen app has its own storage, separate from Safari — paste the sync code *inside the installed app*.
 
 ## How sync works (optional)
 
@@ -38,6 +41,18 @@ Both launch it full-screen, without browser chrome.
 4. On a second device, use **Copy connection code** on the first device and paste the code into the app.
 
 When two devices edit at once, newly added lists and items are merged; for the rest, the last save wins. Tokens are stored only in each device's `localStorage`.
+
+## Moving notes between copies
+
+Open the sync sheet → **Move notes · backup** → *Export* copies everything; paste it into another copy and press *Import*. Existing notes are kept, only missing lists and items are added, and the import can be undone.
+
+## Tests
+
+```bash
+bash tests/run.sh   # Playwright + a mock GitHub API: gestures, desktop, import/export, sync, race, artifact build, sound rendering
+```
+
+`tools/make-artifact.py` derives the claude.ai-artifact variant (no manifest/service worker; account sync via `claude.use('db')`).
 
 ## Stack and layout
 
@@ -49,6 +64,8 @@ Plain HTML, CSS, and modern JavaScript (ES2020+), served as static files from Gi
 | `sw.js` | Service worker: precaches the shell, cache-first with background refresh |
 | `manifest.webmanifest` | PWA metadata, icons, standalone display |
 | `icons/` | App icons and iOS launch images |
+| `tests/` | Playwright tests with a mock GitHub API and offline audio rendering |
+| `tools/make-artifact.py` | Builds the claude.ai artifact variant from `index.html` |
 | `.nojekyll` | Tells GitHub Pages to serve files as-is |
 
 ## 한국어 안내
@@ -59,11 +76,14 @@ Plain HTML, CSS, and modern JavaScript (ES2020+), served as static files from Gi
 - 앱처럼 실행: 아이폰은 Safari → 공유 → 홈 화면에 추가, 맥은 Safari → 파일 → Dock에 추가. 오프라인에서도 열린다(서비스 워커).
 - 맥에서도 아이폰 폭(430px) 한 열로 보인다. 효과음은 외부 음원 없이 Web Audio로 직접 합성(기본 켜짐).
 - 데이터: 기본은 기기별 localStorage 저장.
+- 소리 버튼: 켬(무음 스위치여도 재생) → 켬(무음 스위치 따름, 주황 점) → 끔 순서로 바뀐다. 아이폰 스피커에 맞춰 700Hz~5kHz 중심으로 합성.
+- 맥: Safari 파일 → Dock에 추가 후 창을 한 번 좁히면 크기를 기억한다. Chrome은 `--app=주소 --window-size=430,900`.
+- 메모 옮기기/백업: 동기화 시트 → "메모 옮기기"에서 내보내기(복사) → 다른 앱에서 가져오기. 있는 메모는 그대로 두고 없는 것만 더하며 되돌릴 수 있다.
 
 ### 실시간 동기화 (선택)
 
 앱 오른쪽 위 "동기화 켜기"를 누르면 내 **비공개** GitHub 저장소의 JSON 파일(`next-actions.json`)에 저장하고,
-다른 기기는 3초 간격으로 변경을 확인해 반영한다(변경이 없으면 304라 요청 한도를 쓰지 않는다).
+다른 기기는 적응형 간격(변경 직후 2분간 1초 → 2.5초 → 6초, 화면이 숨겨지면 정지)으로 확인해 반영한다(변경이 없으면 304라 요청 한도를 쓰지 않는다).
 
 1. 비공개 저장소를 하나 만든다 (예: `next-actions-data`). 공개 저장소는 앱이 거부한다.
 2. GitHub → Settings → Developer settings → Fine-grained tokens → 그 저장소만 선택, **Contents: Read and write**.

@@ -107,6 +107,15 @@ body:not(.inlist) #title{cursor:default}
 .btn.pri{background:#fff;color:#000}
 .btn.dng{color:#ff453a}
 .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#panel{max-height:92vh;max-height:92dvh;overflow-y:auto}
+#shMore{border-top:1px solid #2c2c2e;padding-top:10px}
+#shMore summary{font-size:14px;color:var(--mute);cursor:pointer;padding:6px 0;list-style:none}
+#shMore summary::-webkit-details-marker{display:none}
+#shMore[open] summary{color:#c7c7cc}
+#shMore .in{display:flex;flex-direction:column;gap:10px;padding-top:6px}
+#shMore textarea{min-height:76px;font-size:13px}
+#shMsg{color:#c7c7cc;font-size:13px;line-height:1.5;white-space:pre-line}
+#shMsg:empty{display:none}
 #shErr{color:#ff453a;font-size:13px;line-height:1.5;white-space:pre-line}
 #shErr:empty{display:none}
 @media (min-width:600px){#sheet{align-items:center}#panel{border-radius:18px}}
@@ -149,12 +158,25 @@ body:not(.inlist) #title{cursor:default}
       <div id="shErr"></div>
       <div class="btns"><button id="shClose1" class="btn" type="button">닫기</button><button id="shGo" class="btn pri" type="button">연결</button></div>
     </div>
+    <div id="shArt" style="display:none;flex-direction:column;gap:12px">
+      <p>이 화면은 Claude 계정에 자동으로 동기화돼요. 같은 계정으로 열면 다른 기기에도 나타나요.</p>
+      <div class="btns"><button id="shClose3" class="btn pri" type="button">닫기</button></div>
+    </div>
     <div id="shOn" style="display:flex;flex-direction:column;gap:12px">
       <p id="shInfo"></p>
       <div id="shErr2"></div>
       <div class="btns"><button id="shCopy" class="btn" type="button">연결 코드 복사</button><button id="shNow" class="btn" type="button">지금 동기화</button></div>
       <div class="btns"><button id="shOffBtn" class="btn dng" type="button">연결 해제</button><button id="shClose2" class="btn pri" type="button">닫기</button></div>
     </div>
+    <details id="shMore">
+      <summary>메모 옮기기 · 백업 (내보내기 / 가져오기)</summary>
+      <div class="in">
+        <p>내보내기를 누르면 메모 전체가 복사돼요. 옮겨 갈 앱에서 아래 칸에 붙여넣고 가져오기를 누르세요. 이미 있는 메모는 그대로 두고, 없는 것만 더해요.</p>
+        <textarea id="shBox" placeholder="여기에 붙여넣고 가져오기" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+        <div id="shMsg"></div>
+        <div class="btns"><button id="shExp" class="btn" type="button">내보내기 (복사)</button><button id="shImp" class="btn" type="button">가져오기</button></div>
+      </div>
+    </details>
   </div>
 </div>
 
@@ -453,13 +475,14 @@ window.addEventListener('pageshow',function(){if(gh){clearTimeout(ghTimer);ghPol
 ['pointerdown','touchstart','keydown','wheel'].forEach(function(n){document.addEventListener(n,function(){lastTouch=Date.now()},{passive:true,capture:true})});
 
 /* 설정 시트 */
-var sheet=$('#sheet'), shOff=$('#shOff'), shOn=$('#shOn'), shIn=$('#shIn'), shErr=$('#shErr'), shErr2=$('#shErr2'), shInfo=$('#shInfo'), shGo=$('#shGo'), sheetOpen=false;
+var sheet=$('#sheet'), shArt=$('#shArt'), shBox=$('#shBox'), shMsg=$('#shMsg'), shOff=$('#shOff'), shOn=$('#shOn'), shIn=$('#shIn'), shErr=$('#shErr'), shErr2=$('#shErr2'), shInfo=$('#shInfo'), shGo=$('#shGo'), sheetOpen=false;
 function openSheet(){
-  if(artifactSync) return;
+  var art=artifactSync||(typeof claude!=='undefined'&&claude&&!!claude.use);   // claude.ai 아티팩트: 계정 동기화(GitHub 연결 없음)
   sheetOpen=true;sheet.classList.add('on');
-  shOff.hidden=!!gh;shOn.hidden=!gh;shErr.textContent='';shErr2.textContent='';
-  if(gh){shInfo.textContent='연결됨 · '+gh.o+'/'+gh.r+'\n변경한 내용은 몇 초 안에 다른 기기에 나타나요.';shErr2.textContent=lastErr?('⚠ '+lastErr):'';}
-  else{shIn.value='';setTimeout(function(){try{shIn.focus()}catch(e){}},60);}
+  shOff.hidden=art||!!gh;shOn.hidden=art||!gh;shArt.style.display=art?'flex':'none';
+  shErr.textContent='';shErr2.textContent='';shMsg.textContent='';shBox.value='';$('#shMore').open=false;
+  if(gh&&!art){shInfo.textContent='연결됨 · '+gh.o+'/'+gh.r+'\n변경한 내용은 몇 초 안에 다른 기기에 나타나요.';shErr2.textContent=lastErr?('⚠ '+lastErr):'';}
+  else if(!art){shIn.value='';setTimeout(function(){try{shIn.focus()}catch(e){}},60);}
 }
 function closeSheet(){sheetOpen=false;sheet.classList.remove('on');try{document.activeElement&&document.activeElement.blur()}catch(e){}}
 function copyText(t){
@@ -474,6 +497,7 @@ syncEl.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e
 sheet.addEventListener('click',function(e){if(e.target===sheet) closeSheet()});
 $('#shClose1').addEventListener('click',closeSheet);
 $('#shClose2').addEventListener('click',closeSheet);
+$('#shClose3').addEventListener('click',closeSheet);
 shGo.addEventListener('click',function(){
   var c=parseConn(shIn.value);
   if(!c){shErr.textContent='형식을 알 수 없어요. 연결 코드 전체 또는 "주인/저장소 토큰"을 붙여넣어줘';return;}
@@ -483,6 +507,27 @@ shGo.addEventListener('click',function(){
 $('#shCopy').addEventListener('click',function(){
   if(!gh) return;
   copyText(toCode(gh)).then(function(){shErr2.textContent='연결 코드를 복사했어요. 다른 기기에서 붙여넣으면 돼요 (비밀번호처럼 다뤄줘)'},function(){shErr2.textContent='복사하지 못했어요'});
+});
+function countItems(lists){return lists.reduce(function(n,l){return n+l.items.length},0)}
+$('#shExp').addEventListener('click',function(){
+  var t=JSON.stringify({app:'next-actions',v:1,rev:S.rev,lists:S.lists});
+  shBox.value=t;
+  copyText(t).then(function(){shMsg.textContent='복사했어요 ('+S.lists.length+'개 목록 · 항목 '+countItems(S.lists)+'개).\n옮겨 갈 앱에서 붙여넣고 "가져오기"를 눌러줘'},
+    function(){try{shBox.focus();shBox.select()}catch(e){}shMsg.textContent='자동 복사가 안 돼요. 위 글자를 전체 선택해서 직접 복사해줘'});
+});
+$('#shImp').addEventListener('click',function(){
+  var raw=shBox.value.trim(), d=null;
+  if(!raw){shMsg.textContent='먼저 내보낸 내용을 붙여넣어줘';return;}
+  try{d=JSON.parse(raw)}catch(e){}
+  var c=d&&d.lists?clean(d):null;
+  if(!c||!c.lists.length){shMsg.textContent='메모를 찾지 못했어요. 다른 앱의 "내보내기"로 복사한 내용을 그대로 붙여넣어줘';return;}
+  var before=countItems(S.lists), nl=S.lists.length;
+  snap('메모를 가져왔어요');
+  S=unionLists(S,c.lists);commit();
+  if(view.kind==='list'&&!curList()) setView({kind:'home'}); else render();
+  var added=countItems(S.lists)-before, addedL=S.lists.length-nl;
+  closeSheet();
+  toastTx.textContent=added||addedL?('가져왔어요 · 목록 '+addedL+'개 · 항목 '+added+'개 추가'):'새로 더할 메모가 없었어요 (이미 모두 있어요)';
 });
 $('#shNow').addEventListener('click',function(){if(gh){clearTimeout(ghTimer);ghPoll();closeSheet();}});
 $('#shOffBtn').addEventListener('click',function(){stopGh();closeSheet();});

@@ -7,7 +7,7 @@
   1. manifest / icon / apple-touch-icon / apple-touch-startup-image <link> 제거
   2. 서비스워커 등록 블록 제거
   3. 동기화 라벨(local)을 '이 기기에만 저장'으로
-  4. openSheet(): claude.use 가 있으면 GitHub 연결 시트를 열지 않음
+  4. (openSheet 의 아티팩트 분기는 index.html 에 이미 있으므로 변환 없이 존재만 검증)
   5. 시작 블록: applyHash() 후 initRemote()만 호출 (loadGh/startGh 경로 제거)
 아티팩트 게시는 claude.ai 채팅에서만 가능하다 → 이 출력물을 채팅에서 아티팩트로 갱신해 달라고 요청.
 """
@@ -32,9 +32,9 @@ html = sub_once(r'^<link rel="(?:manifest|icon|apple-touch-icon|apple-touch-star
 html = sub_once(r"if\('serviceWorker' in navigator&&window\.isSecureContext\)\{.*?\n\}\n", '', html, '서비스워커 등록')
 # 3. 라벨
 html = sub_once(r"local:'[^']*'", "local:'이 기기에만 저장'", html, 'SYNC.local')
-# 4. 시트 열기 차단
-html = sub_once(r"function openSheet\(\)\{\n\s*if\(artifactSync\) return;",
-                "function openSheet(){\n  if(artifactSync||(typeof claude!=='undefined'&&claude&&claude.use)) return;", html, 'openSheet')
+# 4. (openSheet 의 아티팩트 분기는 index.html 안에 claude.use 감지로 이미 들어 있음 → 변환 불필요, 검증만)
+if "claude.use" not in html or 'shArt' not in html:
+    sys.exit('변환 실패: openSheet 의 아티팩트 분기(claude.use / shArt)가 index.html 에 없어요')
 # 5. 시작 블록
 html = sub_once(r"\(function\(\)\{\n\s*/\* 다른 기기에서 받은 링크.*?\n\}\)\(\);\n\}\)\(\);\n</script>",
                 "(function(){\n  applyHash();\n  initRemote();\n})();\n})();\n</script>", html, '시작 블록')

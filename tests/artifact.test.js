@@ -31,7 +31,8 @@ const MOCK = `(function(){
   await p.keyboard.press('n'); await p.keyboard.type('아티팩트 항목'); await p.keyboard.press('Enter');
   await p.waitForFunction(() => window.__store.todo && window.__store.todo.includes('아티팩트 항목'), null, { timeout: 5000 });
   await p.click('#sync'); await sleep(200);
-  assert(!(await p.evaluate(() => document.querySelector('#sheet').classList.contains('on'))), '아티팩트에서는 GitHub 시트가 열리면 안 됨');
+  const vis = await p.evaluate(() => ({ on: document.querySelector('#sheet').classList.contains('on'), off: getComputedStyle(document.querySelector('#shOff')).display, art: getComputedStyle(document.querySelector('#shArt')).display, onBlock: getComputedStyle(document.querySelector('#shOn')).display }));
+  assert(vis.on && vis.art === 'flex' && (vis.off === 'none') && (vis.onBlock === 'none'), '아티팩트에서는 GitHub 연결 UI 없이 계정 동기화 안내만: ' + JSON.stringify(vis));
   assert.deepStrictEqual(errs, [], '페이지 오류');
   console.log('PASS artifact'); await br.close(); srv.close();
 })().catch(e => { console.error('FAIL artifact:', e.message); process.exit(1); });
