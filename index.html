@@ -275,6 +275,8 @@ function integrate(d){
   }else if(c.rev<S.rev){
     if(unsent){S=unionLists(S,c.lists);commit();}
     else{flush();return;}
+  }else if(unsent&&JSON.stringify(c.lists)!==JSON.stringify(S.lists)){
+    S=unionLists(c,S.lists);commit();          // 두 기기가 같은 순간에 저장해 rev가 같은데 내용이 다른 경우: 합쳐서 새 rev로 저장
   }else return;
   if(view.kind==='list'&&!curList()) setView({kind:'home'}); else render();
 }

@@ -22,7 +22,8 @@ const IDLE_MS = Number(process.env.IDLE_MS || 15000);
     await p.click('#sync'); await p.fill('#shIn', TOKEN); await p.click('#shGo');
     await p.waitForFunction(() => document.querySelector('#sync').dataset.k === 'synced', null, { timeout: 8000 });
   }
-  async function until(fn, ms = 15000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return Date.now() - t0; await sleep(40); } throw new Error('시간 초과'); }
+  let step = '';
+  async function until(fn, ms = 15000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return Date.now() - t0; await sleep(40); } throw new Error('시간 초과 @' + step + ' | A=' + JSON.stringify(await texts(A)) + ' | B=' + JSON.stringify(await texts(B)) + ' | 서버=' + JSON.stringify(gh.doc() && gh.doc().lists.flatMap(l => l.items.map(x => x.t)))); }
   const add = async (p, s) => {
     if (!(await p.evaluate(() => document.body.classList.contains('inlist')))) { await p.click('.row'); await p.waitForTimeout(350); }
     await p.keyboard.press('n'); await p.keyboard.type(s); await p.keyboard.press('Enter'); };
@@ -37,14 +38,14 @@ const IDLE_MS = Number(process.env.IDLE_MS || 15000);
   const lat = [];
   for (let i = 0; i < 4; i++) {
     const [src, dst] = i % 2 ? [B, A] : [A, B];
-    const label = '지연측정' + i;
+    const label = '지연측정' + i; step = label;
     await add(src, label); const t0 = Date.now();
     await until(async () => (await texts(dst)).includes(label), 20000); lat.push(Date.now() - t0);
   }
   console.log('전파 지연(ms):', lat.join(', '), '· 평균', Math.round(lat.reduce((a, b) => a + b) / lat.length));
 
   // 동시 편집: 양쪽에서 거의 동시에 새 항목 → 둘 다 남아야 함
-  await Promise.all([add(A, '동시A'), add(B, '동시B')]);
+  step = '동시편집'; await Promise.all([add(A, '동시A'), add(B, '동시B')]);
   await until(async () => { const a = await texts(A), b = await texts(B); return ['동시A', '동시B'].every(x => a.includes(x) && b.includes(x)); }, 25000);
 
   // 요청량 계측: 활동 직후(1초 간격) / 2분 경과(2.5초) / 10분 경과(6초) 세 단계, 기기 2대 합산 → 1대 기준으로 환산
