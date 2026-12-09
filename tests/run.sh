@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 export NODE_PATH="${NODE_PATH:-/opt/node-tools/node_modules}"
-for t in app desktop data sync race artifact sound; do
+for t in app layout desktop data sync race artifact sound; do
   [ -f "$t.test.js" ] && node "$t.test.js"
 done
 echo "ALL PASS"
