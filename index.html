@@ -192,7 +192,7 @@ body:not(.inlist) #title{cursor:default}
 (function(){
 'use strict';
 var RH=64, TH_ADD=56, TH_BACK=132, SW_TH=92, RESIST=0.55;
-var VER='2026-12-09.3';
+var VER='2026-12-09.4';
 var LS='next-actions-v1', LS_SND='next-actions-sound', LS_VIEW='next-actions-view';
 var $=function(s){return document.querySelector(s)};
 var scroller=$('#scroller'), stage=$('#stage'), listEl=$('#list'), tailTx=$('#tailtx'), clrBtn=$('#clr'),
@@ -582,10 +582,10 @@ function render(){
   layout(m.length);
   chrome(m);
 }
-/* 항목이 적을 때는 화면 세로 중앙에서 시작해서, 늘어날수록 위아래로 차오르다가 가득 차면 맨 위부터 (아래 안내 영역 150px은 항상 남김) */
-var TAIL_MIN=150;
+/* 항목이 적을 때는 화면 세로 중앙보다 살짝 위에서 시작해서, 늘어날수록 위아래로 차오르다가 가득 차면 맨 위부터 (아래 안내 영역 150px은 항상 남김) */
+var TAIL_MIN=150, LIFT=0.4;   // 0.5=정중앙, 작을수록 위쪽 (0.4 = 정중앙보다 살짝 위)
 function layout(n){
-  var off=Math.max(0,Math.round((scroller.clientHeight-TAIL_MIN-n*RH)/2));
+  var off=Math.max(0,Math.round((scroller.clientHeight-TAIL_MIN-n*RH)*LIFT));
   listEl.style.transition=anim?'':'none';
   listEl.style.marginTop=off+'px';
 }

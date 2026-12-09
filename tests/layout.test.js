@@ -13,8 +13,8 @@ const assert = require('assert');
   await p.waitForTimeout(400);
   let g = await geo(), tops = [g.top - g.scTop];
   const mid = g.scH / 2;
-  assert(g.top - g.scTop > 150 && g.bot - g.scTop < g.scH - 150, '항목 1개: 화면 중앙 부근에서 시작 ' + JSON.stringify(g));
-  assert(Math.abs((g.top + g.bot) / 2 - g.scTop - (g.scH - 150) / 2) < 3, '목록 덩어리가 (화면-안내영역) 중앙: ' + JSON.stringify(g));
+  assert(g.top - g.scTop > 100 && g.bot - g.scTop < g.scH - 150, '항목 1개: 화면 중앙 부근에서 시작 ' + JSON.stringify(g));
+  assert(Math.abs(g.top - g.scTop - (g.scH - 150 - 64) * 0.4) < 3, '정중앙보다 살짝 위(여백의 40%): ' + JSON.stringify(g));
   for (let i = 0; i < 12; i++) {
     await p.keyboard.press('n'); await p.keyboard.type('항목' + i); await p.keyboard.press('Enter'); await p.waitForTimeout(380);
     g = await geo(); tops.push(Math.round(g.top - g.scTop));
