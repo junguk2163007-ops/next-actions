@@ -9,6 +9,7 @@
   3. 동기화 라벨(local)을 '이 기기에만 저장'으로
   4. (openSheet 의 아티팩트 분기는 index.html 에 이미 있으므로 변환 없이 존재만 검증)
   5. 시작 블록: applyHash() 후 initRemote()만 호출 (loadGh/startGh 경로 제거)
+  6. <title> 뒤에 claude:search 메타 추가 (아티팩트 게시 규칙)
 아티팩트 게시는 claude.ai 채팅에서만 가능하다 → 이 출력물을 채팅에서 아티팩트로 갱신해 달라고 요청.
 """
 import re, sys, pathlib
@@ -38,6 +39,11 @@ if "claude.use" not in html or 'shArt' not in html:
 # 5. 시작 블록
 html = sub_once(r"\(function\(\)\{\n\s*/\* 다른 기기에서 받은 링크.*?\n\}\)\(\);\n\}\)\(\);\n</script>",
                 "(function(){\n  applyHash();\n  initRemote();\n})();\n})();\n</script>", html, '시작 블록')
+
+# 6. 아티팩트 규칙: <title> 바로 뒤에 claude:search 메타 (페이지가 무엇인지 2~4문장)
+SEARCH = ('다음 행동은 지금 할 일을 한 줄씩 적는 한국어 투두 앱이다. 검은 바탕에 라즈베리에서 앰버로 이어지는 그라데이션 행이 쌓이고, '
+          '오른쪽으로 밀면 완료, 왼쪽으로 밀면 삭제, 위로 당기면 새 항목이 생기며 길게 눌러 순서를 바꾼다. Clear 앱 스타일의 제스처 할 일 목록, 체크리스트, to-do list.')
+html = sub_once(r'(<title>[^<]*</title>)', lambda m: m.group(1) + '\n<meta name="claude:search" content="' + SEARCH + '">', html, 'title')
 
 # 검증
 for bad in ('rel="manifest"', 'apple-touch', "register('sw.js')", 'loadGh();', 'startGh(saved)'):

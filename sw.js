@@ -1,5 +1,5 @@
 /* 다음 행동 · 오프라인 실행용 서비스 워커 (앱 파일만 캐시, 동기화 요청은 건드리지 않음) */
-const V = 'na-shell-v1';
+const V = 'na-shell-v2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
@@ -17,16 +17,21 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET') return;
   const u = new URL(r.url);
   if (u.origin !== location.origin) return;          // GitHub API 등 외부 요청은 그대로 통과
-  e.respondWith(
-    caches.open(V).then(async c => {
-      const hit = await c.match(r, { ignoreSearch: true });
-      const net = fetch(r, { cache: 'no-cache' }).then(res => {
-        if (res && res.ok) c.put(r, res.clone());
-        return res;
-      }).catch(() => null);
-      if (hit) { e.waitUntil(net); return hit; }       // 캐시 먼저(즉시 실행), 뒤에서 갱신
-      const res = await net;
-      return res || (r.mode === 'navigate' ? c.match('index.html') : Response.error());
-    })
-  );
+  e.respondWith((async () => {
+    const c = await caches.open(V);
+    const store = () => fetch(r, { cache: 'no-cache' }).then(res => { if (res && res.ok) c.put(r, res.clone()); return res; });
+    const isDoc = r.mode === 'navigate' || u.pathname.endsWith('/') || u.pathname.endsWith('index.html');
+    if (isDoc) {                                       // 앱 문서: 네트워크 우선(새 버전 즉시 반영), 오프라인/느리면(3초) 캐시
+      try {
+        return await Promise.race([store(), new Promise((_, rej) => setTimeout(rej, 3000))]);
+      } catch (_) {
+        const hit = (await c.match(r, { ignoreSearch: true })) || (await c.match('index.html'));
+        return hit || store().catch(() => Response.error());
+      }
+    }
+    const hit = await c.match(r, { ignoreSearch: true });  // 아이콘 등: 캐시 먼저, 뒤에서 갱신
+    const net = store().catch(() => null);
+    if (hit) { e.waitUntil(net); return hit; }
+    return (await net) || Response.error();
+  })());
 });
