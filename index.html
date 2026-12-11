@@ -75,7 +75,8 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
 #shTools{display:flex;flex-direction:column;gap:10px;border-top:1px solid #2c2c2e;padding-top:12px}
 #shTools h3{margin:0;font-size:14px;color:#c7c7cc;font-weight:600}
 #shTools select{width:100%;font:inherit;font-size:15px;background:#2c2c2e;color:#fff;border:0;border-radius:12px;padding:12px}
-#shNotifMsg,#shWallMsg{color:#c7c7cc;font-size:13px;line-height:1.55;white-space:pre-line}
+#shDateMsg:empty{display:none}
+#shDateMsg,#shNotifMsg,#shWallMsg{color:#c7c7cc;font-size:13px;line-height:1.55;white-space:pre-line}
 #shNotifMsg:empty{display:none}
 #shWall{display:flex;gap:8px;flex-wrap:wrap}
 #shWall a{flex:1 1 45%;text-align:center;text-decoration:none;font-size:13px;font-weight:600;color:#fff;background:#2c2c2e;border-radius:12px;padding:12px 8px}
@@ -205,6 +206,9 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
       <div class="btns"><button id="shOffBtn" class="btn dng" type="button">연결 해제</button><button id="shClose2" class="btn pri" type="button">닫기</button></div>
     </div>
     <div id="shTools">
+      <!--D--><h3>날짜별 목록</h3>
+      <div class="btns"><button id="shAutoDate" class="btn" type="button"></button></div>
+      <div id="shDateMsg"></div><!--/D-->
       <h3>잠금화면 · 알림에 목록 띄우기</h3>
       <select id="shNotifList" aria-label="알림에 띄울 목록"></select>
       <div class="btns"><button id="shNotif" class="btn" type="button">알림 켜기</button></div>
@@ -227,7 +231,8 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
         <textarea id="shBox" placeholder="여기에 붙여넣고 가져오기" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
         <div id="shMsg"></div>
         <div class="btns"><button id="shExp" class="btn" type="button">내보내기 (복사)</button><button id="shImp" class="btn" type="button">가져오기</button></div>
-        <p>Simplenote 같은 메모 앱용: 지금 목록을 "- [ ] 할 일" 글로 복사하고, 메모 앱에서 고친 글을 붙여넣어 반영해요. (자동 연동이 아니라 복사·붙여넣기 방식 · 지운 줄은 반영하지 않고 새 줄·완료 표시만 반영)</p>
+        <p>Simplenote 같은 메모 앱용: 지금 목록을 "- [ ] 할 일" 글로 복사하고, 메모 앱에서 고친 글을 붙여넣어 반영해요. (자동 연동이 아니라 복사·붙여넣기 방식 · 지운 줄은 반영하지 않고 새 줄·완료 표시만 반영)
+메모에 "261211.금 …" 같은 날짜 줄이 있으면, 메모 전체를 붙여넣어도 오늘 날짜 구간만 같은 날짜 목록에 반영해요.</p>
         <div class="btns"><button id="shTxtCopy" class="btn" type="button">현재 목록 → 텍스트 복사</button><button id="shTxtImp" class="btn" type="button">텍스트 반영</button></div>
       </div>
     </details>
@@ -239,7 +244,7 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
 (function(){
 'use strict';
 var RH=64, TH_ADD=56, TH_BACK=132, SW_TH=92, RESIST=0.55;
-var VER='2026-12-11.7';
+var VER='2026-12-11.9';
 var LS='next-actions-v1', LS_SND='next-actions-sound', LS_VIEW='next-actions-view';
 var $=function(s){return document.querySelector(s)};
 var scroller=$('#scroller'), stage=$('#stage'), listEl=$('#list'), tailTx=$('#tailtx'), clrBtn=$('#clr'),
@@ -365,6 +370,7 @@ function applyPending(){
   if(gh) integrate(d); else adopt(d);
 }
 function onRemoteDoc(d){
+  if(!remoteReady){remoteReady=true;setTimeout(ensureToday,60);}   // 처음 받아온 뒤에 오늘 날짜 목록 확인 (이미 있으면 만들지 않음)
   var rv=Number(d.rev)||0;
   if(rv===ghKnown){                          // 다른 기기에서 새로 바뀐 게 없음
     if(rv<S.rev||unsent){setSync('syncing');flush();} else setSync('synced');
@@ -541,7 +547,7 @@ function checkUpdate(force){
   fetch(location.pathname,{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
     var m=t.match(/var VER='([^']+)'/);
     if(!m||m[1]===VER) return;
-    if(editing||titleEditing||g||sheetOpen||unsent||writing||dirty){setTimeout(function(){checkUpdate(true)},15000);return;}   // 입력·저장 중이면 잠시 뒤 다시
+    if(editing||titleEditing||g||sheetOpen||(remote&&unsent)||writing||dirty){setTimeout(function(){checkUpdate(true)},15000);return;}   // 입력·저장 중이면 잠시 뒤 다시
     location.reload();
   }).catch(function(){});
 }
@@ -618,6 +624,22 @@ $('#shNow').addEventListener('click',function(){if(gh){clearTimeout(ghTimer);ghP
 $('#shOffBtn').addEventListener('click',function(){stopGh();closeSheet();});
 
 /* ---------- 목록 도구: 알림(잠금화면) · 작은 창(항상 위) · 텍스트 동기화 ---------- */
+var remoteReady=false, LS_AUTODATE='next-actions-autodate', LS_LASTDATE='next-actions-lastdate', DAYS=['일','월','화','수','목','금','토'];
+function autoDateOn(){try{return localStorage.getItem(LS_AUTODATE)!=='0'}catch(e){return true}}
+/* 날짜별 목록 자동 만들기: 하루에 한 번, "261211.금" 이름. 기기마다 같은 id(d+날짜)라서 여러 기기에서 만들어도 한 개로 합쳐짐 */
+function ensureToday(){
+  if(!remoteReady||editing||titleEditing||g||!autoDateOn()) return;
+  if(typeof claude!=='undefined'&&claude&&claude.use) return;
+  var key=dateKey();
+  try{if(localStorage.getItem(LS_LASTDATE)===key) return;localStorage.setItem(LS_LASTDATE,key)}catch(e){}
+  if(S.lists.some(function(l){return l.id==='d'+key||l.name.slice(0,6)===key})) return;
+  try{localStorage.setItem(LS_VIEW,JSON.stringify(view.kind==='home'?{kind:'home'}:{kind:'list',id:view.id}))}catch(e){}   // 보던 화면은 그대로 두고 새 목록만 맨 위에 추가
+  S.lists.unshift({id:'d'+key,name:key+'.'+DAYS[new Date().getDay()],items:[]});
+  commit();render();note('오늘('+key+') 목록을 만들었어요');
+}
+window.addEventListener('focus',ensureToday);
+document.addEventListener('visibilitychange',function(){if(!document.hidden) ensureToday()});
+setInterval(ensureToday,300000);
 var LS_NOTIF='next-actions-notif', LS_NOTIF_LIST='next-actions-notif-list';
 function listById(id){return S.lists.find(function(l){return l.id===id})}
 function flipItem(l,id){          // 완료 토글 (완료는 맨 아래, 되돌리면 활성 항목 맨 끝)
@@ -667,6 +689,7 @@ function toolsRefresh(){
   S.lists.forEach(function(l){var o=document.createElement('option');o.value=l.id;o.textContent=l.name||'이름 없음';sel2.appendChild(o)});
   sel2.value=notifListId()||'';
   $('#shNotif').textContent=notifEnabled()?'알림 끄기':'알림 켜기';
+  if($('#shAutoDate')){$('#shAutoDate').textContent='매일 날짜 목록 자동 만들기: '+(autoDateOn()?'켜짐':'꺼짐');$('#shDateMsg').textContent='';}
   $('#shNotifMsg').textContent='';
 }
 function widgetCopy(msgEl){
@@ -677,6 +700,12 @@ function widgetCopy(msgEl){
 }
 if($('#shWidget')) $('#shWidget').addEventListener('click',function(){widgetCopy($('#shNotifMsg'))});
 if($('#shWidget2')) $('#shWidget2').addEventListener('click',function(){widgetCopy(shErr2)});
+if($('#shAutoDate')) $('#shAutoDate').addEventListener('click',function(){
+  var on=!autoDateOn();try{localStorage.setItem(LS_AUTODATE,on?'1':'0')}catch(e){}
+  this.textContent='매일 날짜 목록 자동 만들기: '+(on?'켜짐':'꺼짐');
+  $('#shDateMsg').textContent=on?'하루에 한 번 "'+dateKey()+'.'+DAYS[new Date().getDay()]+'" 같은 오늘 날짜 목록을 만들어요. (이미 있으면 만들지 않아요)':'자동으로 만들지 않아요.';
+  if(on){try{localStorage.removeItem(LS_LASTDATE)}catch(e){}ensureToday();}
+});
 $('#shNotifList').addEventListener('change',function(){
   try{localStorage.setItem(LS_NOTIF_LIST,this.value)}catch(e){}
   notifPush(true);
@@ -757,8 +786,37 @@ pipBtn.addEventListener('click',pipOpen);
 
 /* 텍스트 동기화 (Simplenote 등): "# 목록 · 날짜" + "- [ ] 항목" / "- [x] 완료" */
 function textList(){return view.kind==='list'?curList():pipList()}
+var DATE_RE=/^(\d{6})\.[월화수목금토일]/;
+function dateKey(d){d=d||new Date();return p2(d.getFullYear()%100)+p2(d.getMonth()+1)+p2(d.getDate())}
 function toText(l){
+  if(DATE_RE.test(l.name))      // 메모 앱의 날짜 구간 형식: "- [ ] 261211.금 …" 아래에 들여쓴 체크 항목
+    return '- [ ] '+l.name+'\n'+l.items.map(function(x){return '    - ['+(x.d?'x':' ')+'] '+x.t}).join('\n')+'\n';
   return '# '+l.name+' · '+today()+'\n'+l.items.map(function(x){return '- ['+(x.d?'x':' ')+'] '+x.t}).join('\n')+'\n';
+}
+function parseSections(raw){     // 날짜 구간(261211.금 …) 단위로 나눔. 💡/🎯 줄이나 다음 날짜 줄에서 끝남
+  var secs=[], cur=null;
+  String(raw).split(/\r?\n/).forEach(function(line){
+    var t=line.trim();if(!t) return;
+    var c=t.match(/^(?:[-*+]\s*)?\[( |x|X)\]\s*(.*)$/);
+    var body=c?c[2].trim():t.replace(/^[-*•+]\s+/,'');
+    var h=body.match(DATE_RE);
+    if(h){cur={key:h[1],name:body.slice(0,200),items:[]};secs.push(cur);return;}
+    if(/^[\u{1F4A1}\u{1F3AF}]/u.test(t)){cur=null;return;}
+    if(!cur) return;
+    var done=c?c[1]!==' ':false;
+    if(/^✅/.test(body)){done=true;body=body.replace(/^✅\s*/,'');}
+    if(body) cur.items.push({t:body,d:done});
+  });
+  return secs;
+}
+function applyItems(l,items){
+  var added=0, changed=0;
+  items.forEach(function(q){
+    var ex=l.items.find(function(x){return x.t===q.t});
+    if(ex){if(!!ex.d!==q.d){flipItem(l,ex.id);changed++;}}
+    else{var it={id:uid(),t:q.t.slice(0,200),d:q.d};if(q.d) l.items.push(it); else l.items.splice(l.items.filter(function(x){return !x.d}).length,0,it);added++;}
+  });
+  return [added,changed];
 }
 function parseText(raw){
   var name=null, items=[];
@@ -782,6 +840,18 @@ $('#shTxtCopy').addEventListener('click',function(){
 $('#shTxtImp').addEventListener('click',function(){
   var raw=shBox.value.trim();
   if(!raw){shMsg.textContent='먼저 메모 앱의 글을 위 칸에 붙여넣어줘';return;}
+  var secs=parseSections(raw);
+  if(secs.length){                       // 날짜 구간이 있는 메모: 오늘 날짜(없으면 구간이 하나일 때 그것)만 같은 날짜 목록에 반영
+    var key=dateKey(), sec=secs.find(function(x){return x.key===key})||(secs.length===1?secs[0]:null);
+    if(!sec){shMsg.textContent='오늘 날짜('+key+') 구간을 메모에서 찾지 못했어요. 메모에 "'+key+'.요일 …" 줄이 있는지 확인해줘';return;}
+    var dl=S.lists.find(function(x){return x.name.slice(0,6)===sec.key}), made2=false;
+    snap('메모의 '+sec.key+' 구간을 반영했어요');
+    if(!dl){dl={id:uid(),name:sec.name,items:[]};S.lists.push(dl);made2=true;} else dl.name=sec.name;
+    var r=applyItems(dl,sec.items);
+    commit();render();closeSheet();
+    toastTx.textContent='"'+dl.name+'"'+(made2?' 새 목록 · ':' · ')+'추가 '+r[0]+'개 · 완료 상태 변경 '+r[1]+'개';
+    return;
+  }
   var p=parseText(raw);
   if(!p.items.length){shMsg.textContent='항목을 찾지 못했어요. 한 줄에 하나씩 "- [ ] 할 일" 형식이면 돼요';return;}
   var l=p.name?S.lists.find(function(x){return x.name===p.name}):textList(), made=false;
@@ -1418,7 +1488,8 @@ window.addEventListener('hashchange',applyHash);
   /* 다른 기기에서 받은 링크(#sync=코드)로 열면 바로 연결 */
   if(applyHash()) return;
   var saved=loadGh();
-  if(saved) startGh(saved); else initRemote();
+  if(saved) startGh(saved); else {initRemote();remoteReady=true;setTimeout(ensureToday,60);}
+  setTimeout(function(){if(!remoteReady){remoteReady=true;ensureToday();}},8000);   // 오프라인으로 시작해도 8초 뒤에는 확인
 })();
 })();
 </script>

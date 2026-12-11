@@ -37,6 +37,8 @@ html = sub_once(r"local:'[^']*'", "local:'이 기기에만 저장'", html, 'SYNC
 html = sub_once(r'\s*<h3>배경화면 받기[^\n]*</h3>\s*<div id="shWall">.*?</div>', '', html, '배경화면 링크')
 # 3c. 위젯 스크립트는 같은 사이트의 파일을 읽으므로 아티팩트에선 제거 (Pages 버전에서 복사)
 html = sub_once(r'<!--W-->.*?<!--/W-->', '', html, '위젯 블록')
+# 3d. 날짜 목록 자동 만들기 토글은 Pages 버전 전용
+html = sub_once(r'<!--D-->.*?<!--/D-->', '', html, '날짜 목록 블록')
 # 4. (openSheet 의 아티팩트 분기는 index.html 안에 claude.use 감지로 이미 들어 있음 → 변환 불필요, 검증만)
 if "claude.use" not in html or 'shArt' not in html:
     sys.exit('변환 실패: openSheet 의 아티팩트 분기(claude.use / shArt)가 index.html 에 없어요')

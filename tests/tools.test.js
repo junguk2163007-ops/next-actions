@@ -57,6 +57,43 @@ const fs = require('fs'), path = require('path');
   // 되돌리기
   await p.click('#undo'); await p.waitForTimeout(300); assert(!(await listOf('장보기')), '텍스트 반영 되돌리기');
 
+  // 2b) 심플노트 날짜 구간 형식: 오늘 날짜 구간만 같은 날짜 목록에 반영 (✅ 줄 = 완료, 💡 줄에서 구간 끝)
+  const key = await p.evaluate(() => { const d = new Date(), z = n => (n < 10 ? '0' : '') + n; return z(d.getFullYear() % 100) + z(d.getMonth() + 1) + z(d.getDate()); });
+  const note = ['🎯 Timelog', '- [ ] 261001.목 어제 구간', '    - [ ] 어제 할 일', '- [ ] ' + key + '.금 연차1', '    - [ ] 19:00 미니랑 짬뽕먹기', '    - [x] 다이소 전구사기', '    - [ ] 경험치 로그 저장', '    ✅전기팀 교육자료 제작 중', '- [ ] 991231.토 내일 구간', '    - [ ] 내일 할 일', '', '💡Schedule', '- [ ] 270202.화 시험'].join('\n');
+  await p.click('#sync'); await p.click('#shMore summary'); await p.fill('#shBox', note); await p.click('#shTxtImp'); await p.waitForTimeout(400);
+  let D = (await data()).find(l => l.name.startsWith(key)); assert(D, '오늘 날짜 목록 생성: ' + (await data()).map(l => l.name));
+  assert.strictEqual(D.name, key + '.금 연차1');
+  assert.deepStrictEqual(D.items.map(x => (x.d ? '✓' : '') + x.t), ['19:00 미니랑 짬뽕먹기', '경험치 로그 저장', '✓다이소 전구사기', '✓전기팀 교육자료 제작 중'], '날짜 구간 항목/완료: ' + JSON.stringify(D.items));
+  assert(!(await data()).some(l => /어제|내일/.test(l.items.map(x => x.t).join())), '다른 날짜 구간은 반영하지 않음');
+  // 앱에서 고친 걸 메모로: 날짜 목록은 메모 형식으로 복사
+  await p.click('#sync'); await p.click('#shMore summary');
+  await p.evaluate(id => { const v = { kind: 'list', id }; localStorage.setItem('next-actions-view', JSON.stringify(v)); }, D.id); await p.reload(); await p.waitForSelector('.row');
+  await p.click('#sync'); await p.click('#shMore summary'); await p.click('#shTxtCopy');
+  const out = await p.inputValue('#shBox');
+  assert(out.startsWith('- [ ] ' + key + '.금 연차1\n    - [ ] 19:00 미니랑 짬뽕먹기\n') && /    - \[x\] 다이소 전구사기/.test(out), '메모 형식 복사: ' + out);
+  // 메모에서 완료 표시 바꾸고 다시 반영 (같은 목록에 합쳐짐, 중복 없음)
+  await p.fill('#shBox', out.replace('- [ ] 19:00', '- [x] 19:00')); await p.click('#shTxtImp'); await p.waitForTimeout(400);
+  D = (await data()).find(l => l.name.startsWith(key));
+  assert.strictEqual((await data()).filter(l => l.name.startsWith(key)).length, 1, '같은 날짜 목록 하나'); assert(D.items.find(x => x.t === '19:00 미니랑 짬뽕먹기').d && D.items.length === 4, '완료 상태 반영');
+  await p.keyboard.press('Escape');
+  const curId = (await listOf('오늘 현장')).id;       // 이후 테스트는 '오늘 현장' 목록 화면에서 진행
+  await p.evaluate(id => localStorage.setItem('next-actions-view', JSON.stringify({ kind: 'list', id })), curId); await p.reload(); await p.waitForSelector('.row');
+
+  // 2c) 날짜별 목록 자동 만들기: 하루 한 번 "YYMMDD.요일" · 같은 id 라 중복 없음 · 끄면 안 만듦
+  const nm = await p.evaluate(() => { const d = new Date(), z = n => (n < 10 ? '0' : '') + n; return z(d.getFullYear() % 100) + z(d.getMonth() + 1) + z(d.getDate()) + '.' + '일월화수목금토'[d.getDay()]; });
+  const fctx = await br.newContext({ viewport: { width: 430, height: 800 } }); const fresh = await fctx.newPage();   // 저장소가 따로인 새 기기
+  await fresh.goto(url); await fresh.waitForSelector('.row'); await fresh.waitForTimeout(500);
+  const fl = () => fresh.evaluate(() => JSON.parse(localStorage.getItem('next-actions-v1')).lists.map(l => l.id + '|' + l.name));
+  let ls = await fl(); assert.strictEqual(ls[0], 'd' + nm.slice(0, 6) + '|' + nm, '오늘 날짜 목록이 맨 위에 자동 생성: ' + ls);
+  await fresh.reload(); await fresh.waitForSelector('.row'); await fresh.waitForTimeout(400);
+  assert.strictEqual((await fl()).filter(x => x.includes(nm)).length, 1, '다시 열어도 중복 없음');
+  await fresh.click('#sync'); await fresh.click('#shAutoDate'); await fresh.waitForTimeout(200);
+  assert(/꺼짐/.test(await fresh.textContent('#shAutoDate')), '자동 만들기 끄기'); await fresh.keyboard.press('Escape');
+  await fresh.evaluate(() => { const s = JSON.parse(localStorage.getItem('next-actions-v1')); s.lists = s.lists.filter(l => !/^\d{6}\./.test(l.name)); localStorage.setItem('next-actions-v1', JSON.stringify(s)); localStorage.removeItem('next-actions-lastdate'); });
+  await fresh.reload(); await fresh.waitForSelector('.row'); await fresh.waitForTimeout(500);
+  assert.strictEqual((await fl()).filter(x => x.includes(nm)).length, 0, '꺼져 있으면 만들지 않음');
+  await fctx.close();
+
   // 3) 알림: 고른 목록의 할 일이 알림으로 (SW 알림)
   const notifs = () => p.evaluate(() => Object.values(window.__notifs));
   await p.click('#sync');
