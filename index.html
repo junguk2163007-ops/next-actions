@@ -194,7 +194,7 @@ body:not(.inlist) #title::before{content:"";display:inline-block;width:19px;heig
 (function(){
 'use strict';
 var RH=64, TH_ADD=56, TH_BACK=132, SW_TH=92, RESIST=0.55;
-var VER='2026-12-11.2';
+var VER='2026-12-11.3';
 var LS='next-actions-v1', LS_SND='next-actions-sound', LS_VIEW='next-actions-view';
 var $=function(s){return document.querySelector(s)};
 var scroller=$('#scroller'), stage=$('#stage'), listEl=$('#list'), tailTx=$('#tailtx'), clrBtn=$('#clr'),
@@ -487,6 +487,23 @@ window.addEventListener('focus',function(){if(gh){clearTimeout(ghTimer);ghPoll()
 window.addEventListener('pageshow',function(){if(gh){clearTimeout(ghTimer);ghPoll();}});
 ['pointerdown','touchstart','keydown','wheel'].forEach(function(n){document.addEventListener(n,function(){lastTouch=Date.now()},{passive:true,capture:true})});
 
+/* 새 버전 자동 반영: 오래 열어 둔 창(맥 Dock 앱 등)도 다시 볼 때 최신으로 */
+var lastVerCheck=0;
+function checkUpdate(force){
+  if(typeof claude!=='undefined'||!window.fetch||document.hidden) return;
+  var now=Date.now();if(!force&&now-lastVerCheck<30000) return;lastVerCheck=now;
+  fetch(location.pathname,{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
+    var m=t.match(/var VER='([^']+)'/);
+    if(!m||m[1]===VER) return;
+    if(editing||titleEditing||g||sheetOpen||unsent||writing||dirty){setTimeout(function(){checkUpdate(true)},15000);return;}   // 입력·저장 중이면 잠시 뒤 다시
+    location.reload();
+  }).catch(function(){});
+}
+window.addEventListener('focus',function(){checkUpdate(false)});
+document.addEventListener('visibilitychange',function(){if(!document.hidden) checkUpdate(false)});
+setInterval(function(){checkUpdate(false)},600000);
+try{if('serviceWorker' in navigator&&navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange',function(){checkUpdate(true)});}catch(e){}   // 아티팩트 샌드박스에서는 접근이 막힐 수 있음
+
 /* 설정 시트 */
 var sheet=$('#sheet'), shArt=$('#shArt'), shBox=$('#shBox'), shMsg=$('#shMsg'), shOff=$('#shOff'), shOn=$('#shOn'), shIn=$('#shIn'), shErr=$('#shErr'), shErr2=$('#shErr2'), shInfo=$('#shInfo'), shGo=$('#shGo'), sheetOpen=false;
 function openSheet(){
@@ -594,12 +611,19 @@ function render(){
 }
 /* 항목이 적을 때는 화면 세로 중앙보다 살짝 위에서 시작해서, 늘어날수록 위아래로 차오르다가 가득 차면 맨 위부터 (아래 안내 영역 150px은 항상 남김) */
 var TAIL_MIN=150, LIFT=0.4;   // 0.5=정중앙, 작을수록 위쪽 (0.4 = 정중앙보다 살짝 위)
+function rowCount(){return Math.round((parseFloat(listEl.style.height)||0)/RH)}
 function layout(n){
-  var off=Math.max(0,Math.round((scroller.clientHeight-TAIL_MIN-n*RH)*LIFT));
+  var avail=scroller.clientHeight||Math.max(0,(window.innerHeight||0)-62);   // 첫 렌더에서 높이를 0으로 읽는 브라우저 대비
+  var off=Math.max(0,Math.round((avail-TAIL_MIN-n*RH)*LIFT));
   listEl.style.transition=anim?'':'none';
   listEl.style.marginTop=off+'px';
 }
-window.addEventListener('resize',function(){if(!editing) layout(Math.round((parseFloat(listEl.style.height)||0)/RH))});
+function relayout(){if(!editing) layout(rowCount())}
+window.addEventListener('resize',relayout);
+window.addEventListener('load',relayout);
+window.addEventListener('pageshow',relayout);
+if(window.ResizeObserver) new ResizeObserver(relayout).observe(scroller);      // 창 크기·전체화면·Dock 앱 창 조절 모두 감지
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(relayout);
 function chrome(m){
   var home=view.kind==='home';
   document.body.classList.toggle('inlist',!home);

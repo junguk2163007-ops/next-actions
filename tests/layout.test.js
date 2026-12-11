@@ -22,6 +22,16 @@ const assert = require('assert');
   for (let i = 1; i < tops.length; i++) assert(tops[i] <= tops[i - 1], '항목이 늘수록 위로 올라와야 함: ' + tops);
   assert.strictEqual(tops[tops.length - 1], 0, '가득 차면 맨 위부터: ' + tops);
   assert(!(await geo()).overflow || g.n * 64 + 150 > g.scH, '불필요한 스크롤 없음');
+  // 창 크기가 바뀌어도(맥 창 키우기·전체화면) 다시 계산 + 큰 화면(아이맥)에서도 중간부터
+  for (const [w, h] of [[1440, 900], [1920, 1080], [2560, 1440], [430, 700]]) {
+    await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(450);
+    const q = await geo(); const exp = Math.max(0, Math.round((q.scH - 150 - q.n * 64) * 0.4));
+    assert(Math.abs((q.top - q.scTop) - exp) <= 2, `${w}x${h} 위치 ${Math.round(q.top - q.scTop)} (기대 ${exp}) ${JSON.stringify(q)}`);
+  }
+  await p.evaluate(() => localStorage.clear());
+  const f = await (await br.newContext({ viewport: { width: 2560, height: 1440 } })).newPage(); await f.goto(url); await f.waitForSelector('.row'); await f.waitForTimeout(400);
+  const fg = await f.evaluate(() => Math.round(document.querySelector('.row').getBoundingClientRect().top - document.querySelector('#scroller').getBoundingClientRect().top));
+  assert(fg > 300, '아이맥급 큰 화면, 항목 1개: 중간부터 (top=' + fg + ')');
   // 빈 목록도 중앙 부근에 안내가 보임
   await p.setViewportSize({ width: 430, height: 600 }); await p.waitForTimeout(400);
   console.log('위치(위에서부터 px):', tops.join(' → '));

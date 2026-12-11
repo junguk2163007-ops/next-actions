@@ -5,7 +5,7 @@ const { launch, ROOT, sleep } = require('./lib');
 const out = path.join(ROOT, 'dist', 'artifact.html');
 execFileSync('python3', [path.join(ROOT, 'tools', 'make-artifact.py'), out], { stdio: 'inherit' });
 const html = fs.readFileSync(out, 'utf8');
-assert(!/rel="manifest"|serviceWorker/.test(html), '아티팩트에 manifest/SW가 남음');
+assert(!/rel="manifest"|serviceWorker\.register|register\('sw\.js'\)/.test(html), '아티팩트에 manifest/SW 등록이 남음');
 
 const MOCK = `(function(){
   var store={}, subs=[];
