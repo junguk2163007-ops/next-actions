@@ -66,6 +66,6 @@ const IDLE_MS = Number(process.env.IDLE_MS || 15000);
   console.log('누적 통계:', JSON.stringify(gh.st.stats));
   assert.deepStrictEqual(errs, [], '페이지 오류');
   const final = gh.doc(); assert(final.lists.filter(l => l.name === '지금').reduce((n, l) => n + l.items.length, 0) >= 7, '최종 문서에 항목 보존: ' + JSON.stringify(final.lists.map(l => [l.name, l.items.length])));
-  assert.strictEqual(final.lists.filter(l => /^\d{6}\.[일월화수목금토]$/.test(l.name)).length, 1, '두 기기가 각자 만든 오늘 날짜 목록이 하나로 합쳐짐: ' + final.lists.map(l => l.name));
+  assert.strictEqual(final.lists.filter(l => /^\d{6}\.[일월화수목금토]$/.test(l.name)).length, 7, '두 기기가 각자 만든 7일치 날짜 목록이 겹치지 않고 7개로 합쳐짐: ' + final.lists.map(l => l.name));
   console.log('PASS sync'); await br.close(); srv.close();
 })().catch(e => { console.error('FAIL sync:', e.message); process.exit(1); });

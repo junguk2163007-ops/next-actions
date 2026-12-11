@@ -244,7 +244,7 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
 (function(){
 'use strict';
 var RH=64, TH_ADD=56, TH_BACK=132, SW_TH=92, RESIST=0.55;
-var VER='2026-12-11.9';
+var VER='2026-12-11.10';
 var LS='next-actions-v1', LS_SND='next-actions-sound', LS_VIEW='next-actions-view';
 var $=function(s){return document.querySelector(s)};
 var scroller=$('#scroller'), stage=$('#stage'), listEl=$('#list'), tailTx=$('#tailtx'), clrBtn=$('#clr'),
@@ -626,16 +626,32 @@ $('#shOffBtn').addEventListener('click',function(){stopGh();closeSheet();});
 /* ---------- 목록 도구: 알림(잠금화면) · 작은 창(항상 위) · 텍스트 동기화 ---------- */
 var remoteReady=false, LS_AUTODATE='next-actions-autodate', LS_LASTDATE='next-actions-lastdate', DAYS=['일','월','화','수','목','금','토'];
 function autoDateOn(){try{return localStorage.getItem(LS_AUTODATE)!=='0'}catch(e){return true}}
-/* 날짜별 목록 자동 만들기: 하루에 한 번, "261211.금" 이름. 기기마다 같은 id(d+날짜)라서 여러 기기에서 만들어도 한 개로 합쳐짐 */
+/* 날짜별 목록 자동 만들기: 오늘부터 7일치 "261211.금" 목록을 맨 위에 하루 한 번 채우고, 날짜가 지난 지 2일 넘은 목록은 자동 정리.
+   id 가 d+날짜라서 여러 기기에서 만들어도 한 개로 합쳐짐. 날짜 이름(YYMMDD.요일)인 목록만 건드림 */
+var KEEP_DAYS=2, WEEK=7;
+function addDaysKey(n){return dateKey(new Date(Date.now()+n*86400000))}
 function ensureToday(){
   if(!remoteReady||editing||titleEditing||g||!autoDateOn()) return;
   if(typeof claude!=='undefined'&&claude&&claude.use) return;
+  var cut=addDaysKey(-KEEP_DAYS), old=S.lists.filter(function(l){var m=l.name.match(DATE_RE);return m&&m[1]<cut});   // 2일 지난 날짜 목록
+  if(old.length){
+    snap('지난 날짜 목록 '+old.length+'개를 정리했어요');
+    S.lists=S.lists.filter(function(l){return old.indexOf(l)<0});
+    commit();if(view.kind==='list'&&!curList()) setView({kind:'home'}); else render();
+  }
   var key=dateKey();
   try{if(localStorage.getItem(LS_LASTDATE)===key) return;localStorage.setItem(LS_LASTDATE,key)}catch(e){}
-  if(S.lists.some(function(l){return l.id==='d'+key||l.name.slice(0,6)===key})) return;
-  try{localStorage.setItem(LS_VIEW,JSON.stringify(view.kind==='home'?{kind:'home'}:{kind:'list',id:view.id}))}catch(e){}   // 보던 화면은 그대로 두고 새 목록만 맨 위에 추가
-  S.lists.unshift({id:'d'+key,name:key+'.'+DAYS[new Date().getDay()],items:[]});
-  commit();render();note('오늘('+key+') 목록을 만들었어요');
+  var made=0, todayNew=false;
+  try{localStorage.setItem(LS_VIEW,JSON.stringify(view.kind==='home'?{kind:'home'}:{kind:'list',id:view.id}))}catch(e){}   // 보던 화면은 그대로 두고 새 목록만 추가
+  for(var n=0;n<WEEK;n++){
+    var k=addDaysKey(n);
+    if(S.lists.some(function(l){return l.id==='d'+k||l.name.slice(0,6)===k})) continue;
+    var at=0;                                                         // 날짜 목록끼리 오름차순이 되도록 알맞은 자리에 끼워 넣음
+    S.lists.forEach(function(l,ix){var m=l.name.match(DATE_RE);if(m&&m[1]<k) at=ix+1});
+    S.lists.splice(at,0,{id:'d'+k,name:k+'.'+DAYS[new Date(Date.now()+n*86400000).getDay()],items:[]});
+    made++;if(n===0) todayNew=true;
+  }
+  if(made){commit();render();if(todayNew) note('오늘('+key+') 목록을 만들었어요');}
 }
 window.addEventListener('focus',ensureToday);
 document.addEventListener('visibilitychange',function(){if(!document.hidden) ensureToday()});
@@ -703,7 +719,7 @@ if($('#shWidget2')) $('#shWidget2').addEventListener('click',function(){widgetCo
 if($('#shAutoDate')) $('#shAutoDate').addEventListener('click',function(){
   var on=!autoDateOn();try{localStorage.setItem(LS_AUTODATE,on?'1':'0')}catch(e){}
   this.textContent='매일 날짜 목록 자동 만들기: '+(on?'켜짐':'꺼짐');
-  $('#shDateMsg').textContent=on?'하루에 한 번 "'+dateKey()+'.'+DAYS[new Date().getDay()]+'" 같은 오늘 날짜 목록을 만들어요. (이미 있으면 만들지 않아요)':'자동으로 만들지 않아요.';
+  $('#shDateMsg').textContent=on?'하루에 한 번 오늘부터 7일치 날짜 목록("'+dateKey()+'.'+DAYS[new Date().getDay()]+'" 형식)을 만들고, 날짜가 지난 지 2일 넘은 날짜 목록은 정리해요.':'자동으로 만들지 않아요.';
   if(on){try{localStorage.removeItem(LS_LASTDATE)}catch(e){}ensureToday();}
 });
 $('#shNotifList').addEventListener('change',function(){

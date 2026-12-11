@@ -5,7 +5,7 @@ const { parseSections, noteLines } = require(SCRIPT);
 const KEY = '261211', TOM = '261212';
 let noteHtml = '';
 const span = (c, t, ind = '') => `${ind}<span class="task-list-item-${c ? 'checked' : 'unchecked'}"></span> ${t}<br>\n`;
-const mkNote = ({ today, tomorrow = '' }) => `<html><body><div class="note note-detail-markdown">🎯 Timelog<br>\n` + span(0, '261001.목 어제 구간') + span(0, '어제 할 일', '    ') + span(0, KEY + '.금 연차1') + today + span(0, TOM + '.토 당직') + tomorrow + `<br>\n💡Schedule<br>\n` + span(0, '270202.화 시험') + `</div><div>Published with Simplenote</div></body></html>`;
+const mkNote = ({ today, tomorrow = '', extra = '' }) => `<html><body><div class="note note-detail-markdown">🎯 Timelog<br>\n` + span(0, '261001.목 어제 구간') + span(0, '어제 할 일', '    ') + span(0, KEY + '.금 연차1') + today + span(0, TOM + '.토 당직') + tomorrow + extra + `<br>\n💡Schedule<br>\n` + span(0, '270202.화 시험') + `</div><div>Published with Simplenote</div></body></html>`;
 const files = {};   // path -> {sha, content}
 let shaN = 1, putConflict = 0; const puts = [];
 const srv = http.createServer((q, r) => {
@@ -44,6 +44,11 @@ let base;
   // 로그에는 내용·토큰·주소가 없다 (공개 저장소 로그 보호)
   assert(!/짬뽕|전구|교육자료|FAKE_TOKEN|127\.0\.0\.1|내일 일/.test(r.out), '로그에 내용이 없어야 함: ' + r.out);
 
+  // 1b) 오늘부터 7일(오늘+6일) 안의 구간만: 261217(+6일)은 반영, 261218(+7일)·지난 날짜(261001)는 반영 안 함
+  noteHtml = mkNote({ today: span(0, '19:00 짬뽕', '    ') + span(1, '전구', '    ') + '    ✅교육자료<br>\n', tomorrow: span(0, '내일 일', '    '), extra: span(0, '261217.목 먼 날', '') + span(0, '여섯째 날 일', '    ') + span(0, '261218.금 너무 먼 날', '') + span(0, '일곱째 날 일', '    ') });
+  r = await run(); d = doc();
+  assert(d.lists.some(l => l.name.startsWith('261217') && l.items[0].t === '여섯째 날 일'), '오늘+6일 구간 반영: ' + d.lists.map(l => l.name));
+  assert(!d.lists.some(l => l.name.startsWith('261218') || l.name.startsWith('261001')), '7일 밖·지난 날짜는 반영 안 함');
   // 2) 바뀐 게 없으면 쓰지 않는다
   puts.length = 0; r = await run(); assert.strictEqual(r.code, 0); assert.strictEqual(puts.length, 0, '변경 없으면 PUT 없음: ' + puts);
 

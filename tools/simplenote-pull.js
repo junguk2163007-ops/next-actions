@@ -42,6 +42,7 @@ function seoulKey(offsetDays) {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + offsetDays * 86400000)).split('-');
   return parts[0].slice(2) + parts[1] + parts[2];
 }
+function addDays(key, n) { const d = new Date(Date.UTC(2000 + +key.slice(0, 2), +key.slice(2, 4) - 1, +key.slice(4, 6) + n)); return p2(d.getUTCFullYear() % 100) + p2(d.getUTCMonth() + 1) + p2(d.getUTCDate()); }
 const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
 function dowOf(key) { return DAYS[new Date(Date.UTC(2000 + +key.slice(0, 2), +key.slice(2, 4) - 1, +key.slice(4, 6))).getUTCDay()]; }
 
@@ -91,10 +92,10 @@ async function main() {
   const res = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 tempo-simplenote-pull' } });
   if (!res.ok) throw new Error('메모 페이지를 못 읽었어요 ' + res.status);
   const secs = parseSections(noteLines(await res.text()));
-  const ahead = Math.max(0, Number(E.DAYS_AHEAD ?? 1)), keys = [];
-  for (let i = 0; i <= ahead; i++) keys.push(i === 0 && E.TODAY_KEY ? E.TODAY_KEY : seoulKey(i));
+  const ahead = Math.max(0, Number(E.DAYS_AHEAD ?? 6)), base = E.TODAY_KEY || seoulKey(0), keys = [];     // 오늘부터 7일치
+  for (let i = 0; i <= ahead; i++) keys.push(addDays(base, i));
   const targets = secs.filter(s => keys.includes(s.key));
-  if (!targets.length) { console.log('오늘/내일 날짜 구간이 메모에 없음'); return 0; }
+  if (!targets.length) { console.log('오늘부터 7일 안의 날짜 구간이 메모에 없음'); return 0; }
 
   for (let attempt = 0; attempt < 4; attempt++) {
     const [d, st] = await Promise.all([getFile(repo, dpath, token), getFile(repo, spath, token)]);
@@ -120,5 +121,5 @@ async function main() {
   }
   throw new Error('저장 충돌이 계속돼서 이번엔 건너뜀');
 }
-module.exports = { noteLines, parseSections, applySection, dowOf };
+module.exports = { noteLines, parseSections, applySection, dowOf, addDays };
 if (require.main === module) main().then(c => process.exit(c), e => { console.error('실패:', e.message); process.exit(1); });
