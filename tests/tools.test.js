@@ -154,6 +154,24 @@ const fs = require('fs'), path = require('path');
   assert(!/tempo-widget\.js|TOKEN123/.test(require('fs').readFileSync(path.join(__dirname, '..', 'widgets', 'tempo-widget.js'), 'utf8')), '저장소 파일에는 열쇠가 없음');
   await w.close();
 
+  // 4c) "메모에서 지금 가져오기": GitHub Actions 실행 요청 → 끝나면 안내 · 권한이 없으면 안내하고 자동 실행은 멈춤
+  const pc = await br.newContext({ viewport: { width: 430, height: 800 } }); let dispatched = 0, perm = true;
+  await pc.route('https://api.github.com/**', r => { const u = r.request().url(), m = r.request().method(), hdr = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: hdr });
+    if (/dispatches$/.test(u)) { dispatched++; return r.fulfill({ status: perm ? 204 : 403, headers: hdr, body: '' }); }
+    if (/\/runs\?/.test(u)) return r.fulfill({ status: 200, headers: { ...hdr, 'content-type': 'application/json' }, body: JSON.stringify({ workflow_runs: [{ created_at: new Date().toISOString(), status: 'completed', conclusion: 'success' }] }) });
+    return r.fulfill({ status: 404, headers: hdr, body: '{}' }); });
+  const pp = await pc.newPage(); await pp.goto(url); await pp.evaluate(() => localStorage.setItem('next-actions-gh', JSON.stringify({ o: 'me', r: 'priv', t: 'TOKEN123', p: 'next-actions.json' })));
+  await pp.reload(); await pp.waitForSelector('.row'); await pp.click('#sync'); await pp.click('#shPull');
+  await pp.waitForFunction(() => /가져왔어요/.test(document.querySelector('#shErr2').textContent), null, { timeout: 20000 });
+  assert(dispatched >= 1, '가져오기 버튼이 Actions 실행을 요청함');
+  const d1 = dispatched; await pp.evaluate(() => window.__na.autoPull()); await pp.waitForTimeout(800); assert(dispatched > d1, '화면이 켜져 있는 동안 자동으로도 요청함(조용히)');
+  await pp.waitForTimeout(6500);   // 앞선 실행이 끝나길 기다림
+  perm = false; await pp.click('#shPull'); await pp.waitForFunction(() => /Actions/.test(document.querySelector('#shErr2').textContent), null, { timeout: 8000 });
+  assert.strictEqual(await pp.evaluate(() => localStorage.getItem('next-actions-pullblock')), '1', '권한 없으면 자동 실행 멈춤');
+  const b2 = dispatched; await pp.evaluate(() => window.dispatchEvent(new Event('focus'))); await pp.waitForTimeout(500); assert.strictEqual(dispatched, b2, '막힌 뒤에는 자동으로 요청하지 않음');
+  await pc.close();
+
   // 5) 배경화면 파일 (아이폰 잠금·홈, PC 16:9, 맥 16:10)
   const dimJ = f => { const d = fs.readFileSync(path.join(__dirname, '..', 'wallpapers', f)); let i = 2; while (i < d.length) { if (d[i] !== 0xFF) { i++; continue; } const m = d[i + 1]; if (m >= 0xC0 && m <= 0xC3) return [d.readUInt16BE(i + 7), d.readUInt16BE(i + 5)]; i += 2 + d.readUInt16BE(i + 2); } };
   assert.deepStrictEqual(dimJ('tempo-iphone-lock.jpg'), [1290, 2796]); assert.deepStrictEqual(dimJ('tempo-iphone-home.jpg'), [1290, 2796]);

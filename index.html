@@ -202,6 +202,7 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
       <p id="shInfo"></p>
       <div id="shErr2"></div>
       <div class="btns"><button id="shCopy" class="btn" type="button">내 전용 주소 복사</button><button id="shNow" class="btn" type="button">지금 동기화</button></div>
+      <!--P--><div class="btns"><button id="shPull" class="btn pri" type="button">메모에서 지금 가져오기</button></div><!--/P-->
       <!--W--><div class="btns"><button id="shWidget2" class="btn" type="button">잠금화면 위젯 스크립트 복사</button></div><!--/W-->
       <div class="btns"><button id="shOffBtn" class="btn dng" type="button">연결 해제</button><button id="shClose2" class="btn pri" type="button">닫기</button></div>
     </div>
@@ -244,7 +245,7 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
 (function(){
 'use strict';
 var RH=64, TH_ADD=56, TH_BACK=132, SW_TH=92, RESIST=0.55;
-var VER='2026-12-11.10';
+var VER='2026-12-11.12';
 var LS='next-actions-v1', LS_SND='next-actions-sound', LS_VIEW='next-actions-view';
 var $=function(s){return document.querySelector(s)};
 var scroller=$('#scroller'), stage=$('#stage'), listEl=$('#list'), tailTx=$('#tailtx'), clrBtn=$('#clr'),
@@ -370,7 +371,7 @@ function applyPending(){
   if(gh) integrate(d); else adopt(d);
 }
 function onRemoteDoc(d){
-  if(!remoteReady){remoteReady=true;setTimeout(ensureToday,60);}   // 처음 받아온 뒤에 오늘 날짜 목록 확인 (이미 있으면 만들지 않음)
+  if(!remoteReady){remoteReady=true;setTimeout(ensureToday,60);setTimeout(function(){pullNote(false)},1500);}   // 처음 받아온 뒤에 오늘 날짜 목록 확인 (이미 있으면 만들지 않음)
   var rv=Number(d.rev)||0;
   if(rv===ghKnown){                          // 다른 기기에서 새로 바뀐 게 없음
     if(rv<S.rev||unsent){setSync('syncing');flush();} else setSync('synced');
@@ -708,6 +709,44 @@ function toolsRefresh(){
   if($('#shAutoDate')){$('#shAutoDate').textContent='매일 날짜 목록 자동 만들기: '+(autoDateOn()?'켜짐':'꺼짐');$('#shDateMsg').textContent='';}
   $('#shNotifMsg').textContent='';
 }
+/* 메모에서 지금 가져오기: GitHub Actions(simplenote pull)를 바로 실행시키고, 끝나면 바로 동기화.
+   토큰에 next-actions 저장소의 Actions 읽기/쓰기 권한이 있어야 함 (없으면 안내만 하고 자동 실행은 멈춤) */
+var APP_REPO='junguk2163007-ops/next-actions', LS_PULLBLOCK='next-actions-pullblock', pullBusy=false, lastPull=0;
+function pullSay(m,quiet){var e=$('#shErr2');if(sheetOpen&&e) e.textContent=m;if(!quiet) note(m);}
+function pullNote(manual){
+  if(!gh||pullBusy||(typeof claude!=='undefined'&&claude&&claude.use)) return;
+  var blocked=false;try{blocked=localStorage.getItem(LS_PULLBLOCK)==='1'}catch(e){}
+  if(!manual&&(blocked||Date.now()-lastPull<55000)) return;
+  pullBusy=true;lastPull=Date.now();
+  var base='https://api.github.com/repos/'+APP_REPO+'/actions/workflows/simplenote-pull.yml', hd={'Accept':'application/vnd.github+json','Authorization':'Bearer '+gh.t,'Content-Type':'application/json'}, t0=Date.now()-8000;
+  function done(){pullBusy=false}
+  fetch(base+'/dispatches',{method:'POST',headers:hd,body:JSON.stringify({ref:'main'})}).then(function(r){
+    if(r.status===403||r.status===404||r.status===401){
+      try{localStorage.setItem(LS_PULLBLOCK,'1')}catch(e){}
+      pullSay('가져오기를 켜려면 GitHub 토큰에 "next-actions" 저장소의 Actions 읽기·쓰기 권한이 필요해요 (README 참고). 5분마다 자동 반영은 계속돼요.',!manual);done();return;
+    }
+    if(r.status!==204){pullSay('가져오기를 시작하지 못했어요 ('+r.status+')',!manual);done();return;}
+    try{localStorage.removeItem(LS_PULLBLOCK)}catch(e){}
+    if(manual) pullSay('메모를 가져오는 중이에요… (보통 30~60초)');
+    var tries=0;
+    (function look(){
+      if(++tries>40){pullSay('시간이 오래 걸려요. 잠시 뒤 자동으로 반영돼요.',!manual);done();return;}
+      setTimeout(function(){
+        fetch(base+'/runs?event=workflow_dispatch&per_page=5',{headers:hd}).then(function(r){return r.ok?r.json():null}).then(function(j){
+          var run=j&&j.workflow_runs&&j.workflow_runs.find(function(x){return Date.parse(x.created_at)>=t0});
+          if(!run||run.status!=='completed') return look();
+          done();
+          if(run.conclusion==='success'){pullSay('메모를 가져왔어요',!manual);if(gh){clearTimeout(ghTimer);ghPoll();}}
+          else pullSay('메모를 가져오지 못했어요 (GitHub 실행 실패)',!manual);
+        },function(){look()});
+      },tries<3?5000:3000);
+    })();
+  },function(){pullSay('인터넷 연결을 확인해줘',!manual);done();});
+}
+if($('#shPull')) $('#shPull').addEventListener('click',function(){pullNote(true)});
+window.addEventListener('focus',function(){pullNote(false)});         // 앱을 열거나 돌아올 때, 그리고 화면이 켜져 있는 동안 1분마다 자동으로 가져오기
+document.addEventListener('visibilitychange',function(){if(!document.hidden) pullNote(false)});
+setInterval(function(){if(!document.hidden) pullNote(false)},60000);
 function widgetCopy(msgEl){
   if(!gh){msgEl.textContent='먼저 동기화를 켜줘. 위젯이 내 목록을 읽으려면 연결이 필요해요.';return;}
   fetch('widgets/tempo-widget.js',{cache:'no-cache'}).then(function(r){if(!r.ok) throw new Error('fetch');return r.text()}).then(function(t){
@@ -1213,7 +1252,7 @@ function note(msg){     /* 잠깐 뜨는 안내 (되돌리기 버튼 없음) */
   clearTimeout(toastTimer);clearTimeout(noteTimer);
   noteTimer=setTimeout(function(){toastEl.classList.remove('on');},2400);
 }
-window.__na={sfx:sfx,age:function(ms){lastAct-=ms;lastTouch-=ms}};   /* 테스트용: 효과음 렌더 분석(tests/sound.test.js) */
+window.__na={sfx:sfx,age:function(ms){lastAct-=ms;lastTouch-=ms},autoPull:function(){lastPull=0;pullNote(false)}};   /* 테스트용: 효과음 렌더 분석(tests/sound.test.js) */
 sndBtn.addEventListener('click',function(){
   sndMode=sndMode==='loud'?'follow':sndMode==='follow'?'off':'loud';
   try{localStorage.setItem(LS_SND2,sndMode)}catch(e){}
