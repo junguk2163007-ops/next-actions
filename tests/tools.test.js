@@ -4,7 +4,7 @@ const assert = require('assert');
 const fs = require('fs'), path = require('path');
 (async () => {
   const { srv, url } = await serve(); const br = await launch();
-  const ctx = await br.newContext({ viewport: { width: 1000, height: 800 } });
+  const ctx = await br.newContext({ viewport: { width: 1000, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
   await ctx.addInitScript(() => {            // 헤드리스 크롬은 알림 권한을 줄 수 없어서 알림 API 를 모의 (앱이 보내는 제목·내용·tag 를 검증)
     window.__notifs = {};
     Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
@@ -95,6 +95,17 @@ const fs = require('fs'), path = require('path');
   assert((await data()).flatMap(l => l.items).some(x => x.t === '빈곳 눌러 추가' && !x.d), '빈 곳 눌러 새 행동 추가');
   await p.click('#pip');   // 이미 열려 있으면 포커스만 (창을 또 만들지 않음)
   assert.strictEqual(await p.$$eval('#fakepip', f => f.length), 1, '창 중복 없음');
+
+  // 4b) 위젯 스크립트 복사: 연결된 상태의 시트 맨 위 버튼 → 클립보드에 연결 열쇠가 채워진 스크립트
+  const code = 'na1.' + Buffer.from(JSON.stringify({ o: 'me', r: 'priv', t: 'TOKEN123', p: 'next-actions.json' })).toString('base64').replace(/=+$/, '');
+  const w = await ctx.newPage(); await w.goto(url); await w.evaluate(() => localStorage.setItem('next-actions-gh', JSON.stringify({ o: 'me', r: 'priv', t: 'TOKEN123', p: 'next-actions.json' })));
+  await w.reload(); await w.waitForSelector('.row'); await w.click('#sync');
+  assert(await w.isVisible('#shWidget2'), '시트 맨 위에 위젯 스크립트 복사 버튼');
+  await w.click('#shWidget2'); await w.waitForFunction(() => /복사했어요/.test(document.querySelector('#shErr2').textContent), null, { timeout: 5000 });
+  const clip = await w.evaluate(() => navigator.clipboard.readText());
+  assert(/const CONN = 'na1\./.test(clip) && !/const CONN = ''/.test(clip) && /Scriptable/.test(clip), '복사된 스크립트에 연결이 채워짐');
+  assert(!/tempo-widget\.js|TOKEN123/.test(require('fs').readFileSync(path.join(__dirname, '..', 'widgets', 'tempo-widget.js'), 'utf8')), '저장소 파일에는 열쇠가 없음');
+  await w.close();
 
   // 5) 배경화면 파일 (아이폰 잠금·홈, PC 16:9, 맥 16:10)
   const dimJ = f => { const d = fs.readFileSync(path.join(__dirname, '..', 'wallpapers', f)); let i = 2; while (i < d.length) { if (d[i] !== 0xFF) { i++; continue; } const m = d[i + 1]; if (m >= 0xC0 && m <= 0xC3) return [d.readUInt16BE(i + 7), d.readUInt16BE(i + 5)]; i += 2 + d.readUInt16BE(i + 2); } };

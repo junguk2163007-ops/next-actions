@@ -201,6 +201,7 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
       <p id="shInfo"></p>
       <div id="shErr2"></div>
       <div class="btns"><button id="shCopy" class="btn" type="button">내 전용 주소 복사</button><button id="shNow" class="btn" type="button">지금 동기화</button></div>
+      <!--W--><div class="btns"><button id="shWidget2" class="btn" type="button">잠금화면 위젯 스크립트 복사</button></div><!--/W-->
       <div class="btns"><button id="shOffBtn" class="btn dng" type="button">연결 해제</button><button id="shClose2" class="btn pri" type="button">닫기</button></div>
     </div>
     <div id="shTools">
@@ -238,7 +239,7 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
 (function(){
 'use strict';
 var RH=64, TH_ADD=56, TH_BACK=132, SW_TH=92, RESIST=0.55;
-var VER='2026-12-11.6';
+var VER='2026-12-11.7';
 var LS='next-actions-v1', LS_SND='next-actions-sound', LS_VIEW='next-actions-view';
 var $=function(s){return document.querySelector(s)};
 var scroller=$('#scroller'), stage=$('#stage'), listEl=$('#list'), tailTx=$('#tailtx'), clrBtn=$('#clr'),
@@ -668,14 +669,14 @@ function toolsRefresh(){
   $('#shNotif').textContent=notifEnabled()?'알림 끄기':'알림 켜기';
   $('#shNotifMsg').textContent='';
 }
-if($('#shWidget')) $('#shWidget').addEventListener('click',function(){
-  var m=$('#shNotifMsg');
-  if(!gh){m.textContent='먼저 위쪽에서 동기화를 켜줘. 위젯이 내 목록을 읽으려면 연결이 필요해요.';return;}
+function widgetCopy(msgEl){
+  if(!gh){msgEl.textContent='먼저 동기화를 켜줘. 위젯이 내 목록을 읽으려면 연결이 필요해요.';return;}
   fetch('widgets/tempo-widget.js',{cache:'no-cache'}).then(function(r){if(!r.ok) throw new Error('fetch');return r.text()}).then(function(t){
-    var out=t.replace("const CONN = '';","const CONN = '"+toCode(gh)+"';");
-    return copyText(out);
-  }).then(function(){m.textContent='위젯 스크립트를 복사했어요. Scriptable에서 새 스크립트에 붙여넣어줘.'},function(){m.textContent='복사하지 못했어요. 인터넷 연결을 확인해줘.'});
-});
+    return copyText(t.replace("const CONN = '';","const CONN = '"+toCode(gh)+"';"));
+  }).then(function(){msgEl.textContent='위젯 스크립트를 복사했어요. Scriptable 앱에서 새 스크립트에 붙여넣고 Tempo 이름으로 저장해줘.'},function(){msgEl.textContent='복사하지 못했어요. 인터넷 연결을 확인해줘.'});
+}
+if($('#shWidget')) $('#shWidget').addEventListener('click',function(){widgetCopy($('#shNotifMsg'))});
+if($('#shWidget2')) $('#shWidget2').addEventListener('click',function(){widgetCopy(shErr2)});
 $('#shNotifList').addEventListener('change',function(){
   try{localStorage.setItem(LS_NOTIF_LIST,this.value)}catch(e){}
   notifPush(true);
