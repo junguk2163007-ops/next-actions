@@ -56,6 +56,16 @@ body:not(.inlist) #title::before{content:"";display:inline-block;width:25px;heig
 #snd[aria-pressed="true"] .x{display:none}
 #snd[aria-pressed="false"] .w{display:none}
 #snd{position:relative}
+#bar button[hidden]{display:none}
+body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underline;text-decoration-color:rgba(255,255,255,.35);text-decoration-thickness:2px;text-underline-offset:7px}
+@media (max-width:560px){#pip{display:none!important}}
+#shTools{display:flex;flex-direction:column;gap:10px;border-top:1px solid #2c2c2e;padding-top:12px}
+#shTools h3{margin:0;font-size:14px;color:#c7c7cc;font-weight:600}
+#shTools select{width:100%;font:inherit;font-size:15px;background:#2c2c2e;color:#fff;border:0;border-radius:12px;padding:12px}
+#shNotifMsg,#shWallMsg{color:#c7c7cc;font-size:13px;line-height:1.55;white-space:pre-line}
+#shNotifMsg:empty{display:none}
+#shWall{display:flex;gap:8px;flex-wrap:wrap}
+#shWall a{flex:1 1 45%;text-align:center;text-decoration:none;font-size:13px;font-weight:600;color:#fff;background:#2c2c2e;border-radius:12px;padding:12px 8px}
 #snd[data-mode="follow"]::after{content:"";position:absolute;right:6px;top:9px;width:6px;height:6px;border-radius:50%;background:#ff9f0a}
 
 #scroller{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;position:relative;-webkit-overflow-scrolling:touch;overscroll-behavior:none;padding-bottom:env(safe-area-inset-bottom)}
@@ -136,6 +146,9 @@ body:not(.inlist) #title::before{content:"";display:inline-block;width:25px;heig
     <div id="title" role="button" tabindex="0" aria-label="목록 이름"></div>
     <div id="right">
       <span id="sync" role="button" tabindex="0" aria-live="polite"></span>
+      <button id="pip" type="button" hidden aria-label="작은 창으로 항상 위에 띄우기" title="작은 창으로 항상 위에 띄우기">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="12" y="12" width="7" height="5" rx="1.2" fill="currentColor" stroke="none"/></svg>
+      </button>
       <button id="snd" type="button" aria-pressed="false" aria-label="소리 켜기">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg>
       </button>
@@ -177,13 +190,28 @@ body:not(.inlist) #title::before{content:"";display:inline-block;width:25px;heig
       <div class="btns"><button id="shCopy" class="btn" type="button">내 전용 주소 복사</button><button id="shNow" class="btn" type="button">지금 동기화</button></div>
       <div class="btns"><button id="shOffBtn" class="btn dng" type="button">연결 해제</button><button id="shClose2" class="btn pri" type="button">닫기</button></div>
     </div>
+    <div id="shTools">
+      <h3>잠금화면 · 알림에 목록 띄우기</h3>
+      <select id="shNotifList" aria-label="알림에 띄울 목록"></select>
+      <div class="btns"><button id="shNotif" class="btn" type="button">알림 켜기</button></div>
+      <div id="shNotifMsg"></div>
+      <h3>배경화면 받기 (길게 눌러 저장 → 배경화면으로 설정)</h3>
+      <div id="shWall">
+        <a href="wallpapers/tempo-iphone-lock.jpg" download>아이폰 잠금화면</a>
+        <a href="wallpapers/tempo-iphone-home.jpg" download>아이폰 홈 화면</a>
+        <a href="wallpapers/tempo-desktop-4k.jpg" download>윈도우·PC 16:9</a>
+        <a href="wallpapers/tempo-mac-16x10.jpg" download>맥 16:10</a>
+      </div>
+    </div>
     <details id="shMore">
-      <summary>메모 옮기기 · 백업 (내보내기 / 가져오기)</summary>
+      <summary>메모 옮기기 · 백업 · Simplenote 텍스트</summary>
       <div class="in">
         <p>내보내기를 누르면 메모 전체가 복사돼요. 옮겨 갈 앱에서 아래 칸에 붙여넣고 가져오기를 누르세요. 이미 있는 메모는 그대로 두고, 없는 것만 더해요.</p>
         <textarea id="shBox" placeholder="여기에 붙여넣고 가져오기" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
         <div id="shMsg"></div>
         <div class="btns"><button id="shExp" class="btn" type="button">내보내기 (복사)</button><button id="shImp" class="btn" type="button">가져오기</button></div>
+        <p>Simplenote 같은 메모 앱용: 지금 목록을 "- [ ] 할 일" 글로 복사하고, 메모 앱에서 고친 글을 붙여넣어 반영해요. (자동 연동이 아니라 복사·붙여넣기 방식 · 지운 줄은 반영하지 않고 새 줄·완료 표시만 반영)</p>
+        <div class="btns"><button id="shTxtCopy" class="btn" type="button">현재 목록 → 텍스트 복사</button><button id="shTxtImp" class="btn" type="button">텍스트 반영</button></div>
       </div>
     </details>
     <div id="shVer"></div>
@@ -194,7 +222,7 @@ body:not(.inlist) #title::before{content:"";display:inline-block;width:25px;heig
 (function(){
 'use strict';
 var RH=64, TH_ADD=56, TH_BACK=132, SW_TH=92, RESIST=0.55;
-var VER='2026-12-11.4';
+var VER='2026-12-11.5';
 var LS='next-actions-v1', LS_SND='next-actions-sound', LS_VIEW='next-actions-view';
 var $=function(s){return document.querySelector(s)};
 var scroller=$('#scroller'), stage=$('#stage'), listEl=$('#list'), tailTx=$('#tailtx'), clrBtn=$('#clr'),
@@ -240,6 +268,7 @@ try{
   else if(sv&&sv.id&&S.lists.some(function(l){return l.id===sv.id})) view={kind:'list',id:sv.id};
 }catch(e){}
 if(view.kind==='list'&&!curList()) view={kind:'home'};
+var lastListId=view.kind==='list'?view.id:null;
 
 function curList(){return S.lists.find(function(l){return l.id===view.id})}
 function arr(){return view.kind==='home'?S.lists:(curList()||{items:[]}).items}
@@ -511,6 +540,7 @@ function openSheet(){
   sheetOpen=true;sheet.classList.add('on');
   shOff.hidden=art||!!gh;shOn.hidden=art||!gh;shArt.style.display=art?'flex':'none';
   $('#shVer').textContent='버전 '+VER;
+  toolsRefresh();
   shErr.textContent='';shErr2.textContent='';shMsg.textContent='';shBox.value='';$('#shMore').open=false;
   if(gh&&!art){shInfo.textContent='연결됨 · '+gh.o+'/'+gh.r+'\n변경한 내용은 몇 초 안에 다른 기기에 나타나요.';shErr2.textContent=lastErr?('⚠ '+lastErr):'';}
   else if(!art){shIn.value='';setTimeout(function(){try{shIn.focus()}catch(e){}},60);}
@@ -570,6 +600,173 @@ $('#shImp').addEventListener('click',function(){
 $('#shNow').addEventListener('click',function(){if(gh){clearTimeout(ghTimer);ghPoll();closeSheet();}});
 $('#shOffBtn').addEventListener('click',function(){stopGh();closeSheet();});
 
+/* ---------- 목록 도구: 알림(잠금화면) · 작은 창(항상 위) · 텍스트 동기화 ---------- */
+var LS_NOTIF='next-actions-notif', LS_NOTIF_LIST='next-actions-notif-list';
+function listById(id){return S.lists.find(function(l){return l.id===id})}
+function flipItem(l,id){          // 완료 토글 (완료는 맨 아래, 되돌리면 활성 항목 맨 끝)
+  var i=l.items.findIndex(function(x){return x.id===id});if(i<0) return false;
+  var it=l.items.splice(i,1)[0];it.d=!it.d;
+  if(it.d) l.items.push(it); else l.items.splice(l.items.filter(function(x){return !x.d}).length,0,it);
+  return true;
+}
+function p2(n){return (n<10?'0':'')+n}
+function today(){var d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
+
+/* 알림: 고른 목록의 할 일을 알림 한 개로 띄움(같은 알림을 계속 갱신). 앱이 열려 있을 때 갱신됨 */
+function notifSupported(){return typeof Notification!=='undefined'}
+function notifEnabled(){try{return localStorage.getItem(LS_NOTIF)==='1'&&notifSupported()&&Notification.permission==='granted'}catch(e){return false}}
+function notifListId(){var id=null;try{id=localStorage.getItem(LS_NOTIF_LIST)}catch(e){}return listById(id)?id:(S.lists[0]&&S.lists[0].id)}
+function notifPayload(){
+  var l=listById(notifListId());if(!l) return null;
+  var act=l.items.filter(function(x){return !x.d});
+  var MAX=8, lines=act.slice(0,MAX).map(function(x,i){return (i+1)+'  '+x.t});
+  if(act.length>MAX) lines.push('… 외 '+(act.length-MAX)+'개');
+  return {title:l.name+(act.length?' · '+act.length+'개':''),body:act.length?lines.join('\n'):'할 일을 모두 끝냈어요'};
+}
+var notifTimer=0, notifLast='';
+function notifShow(p){
+  var opts={body:p.body,tag:'tempo-list',silent:true,renotify:false,requireInteraction:true,icon:'icons/icon-192.png',badge:'icons/icon-192.png'};
+  var fb=function(){try{new Notification(p.title,opts)}catch(e){}};
+  try{
+    var sw=navigator.serviceWorker;
+    if(sw&&sw.getRegistration) sw.getRegistration().then(function(r){if(r&&r.showNotification) return r.showNotification(p.title,opts);fb();}).catch(fb);
+    else fb();
+  }catch(e){fb()}
+}
+function notifPush(force){
+  if(!notifEnabled()) return;
+  clearTimeout(notifTimer);
+  notifTimer=setTimeout(function(){
+    var p=notifPayload();if(!p) return;
+    var key=JSON.stringify(p);if(!force&&key===notifLast) return;notifLast=key;notifShow(p);
+  },force?0:700);
+}
+function notifClear(){
+  notifLast='';
+  try{navigator.serviceWorker.getRegistration().then(function(r){return r&&r.getNotifications({tag:'tempo-list'})}).then(function(ns){(ns||[]).forEach(function(n){n.close()})}).catch(function(){})}catch(e){}
+}
+function toolsRefresh(){
+  var sel2=$('#shNotifList');sel2.textContent='';
+  S.lists.forEach(function(l){var o=document.createElement('option');o.value=l.id;o.textContent=l.name||'이름 없음';sel2.appendChild(o)});
+  sel2.value=notifListId()||'';
+  $('#shNotif').textContent=notifEnabled()?'알림 끄기':'알림 켜기';
+  $('#shNotifMsg').textContent='';
+}
+$('#shNotifList').addEventListener('change',function(){
+  try{localStorage.setItem(LS_NOTIF_LIST,this.value)}catch(e){}
+  notifPush(true);
+});
+$('#shNotif').addEventListener('click',function(){
+  var m=$('#shNotifMsg');
+  if(!notifSupported()){m.textContent='이 브라우저에서는 알림을 쓸 수 없어요.\n아이폰은 사파리 공유 버튼 → "홈 화면에 추가"로 설치한 Tempo에서만 켤 수 있어요 (iOS 16.4 이상).';return;}
+  if(notifEnabled()){try{localStorage.setItem(LS_NOTIF,'0')}catch(e){}notifClear();this.textContent='알림 켜기';m.textContent='알림을 껐어요.';return;}
+  var btn=this;
+  Notification.requestPermission().then(function(p){
+    if(p!=='granted'){m.textContent='알림이 허용되지 않았어요. 설정에서 Tempo 알림을 허용해줘.';return;}
+    try{localStorage.setItem(LS_NOTIF,'1')}catch(e){}
+    btn.textContent='알림 끄기';notifPush(true);
+    m.textContent='고른 목록의 할 일이 알림으로 떠요 (잠금화면에서도 보여요).\n앱을 열 때와 할 일을 바꿀 때 갱신돼요. 다른 기기에서 바꾼 내용은 이 앱을 한 번 열면 반영돼요.';
+  },function(){m.textContent='알림 권한을 요청하지 못했어요.'});
+});
+
+/* 작은 창 (항상 위): Document Picture-in-Picture — 윈도우·맥의 크롬/엣지. 고른 목록을 작은 창에 띄워 바로 완료·추가 */
+var pipWin=null, pipBtn=$('#pip');
+function pipSupported(){return !!(window.documentPictureInPicture&&window.documentPictureInPicture.requestWindow)}
+if(pipSupported()) pipBtn.hidden=false;
+function pipList(){return listById(lastListId)||S.lists[0]}
+var PIP_CSS='html,body{margin:0;height:100%;background:#000;color:#fff;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}'
+ +'body{display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}'
+ +'h1{margin:0;padding:12px 14px 8px;font-size:18px;font-weight:800;letter-spacing:-.02em;cursor:pointer;user-select:none}'
+ +'h1 small{font-weight:500;color:#8e8e93;font-size:12px;margin-left:8px}'
+ +'ul{list-style:none;margin:0;padding:0;flex:1;overflow-y:auto}'
+ +'li button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid rgba(0,0,0,.2);color:#fff;font:inherit;font-weight:600;padding:14px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+ +'li.d button{background:#161618!important;color:#6e6e73;text-decoration:line-through;font-weight:500}'
+ +'li button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:-2px}'
+ +'form{padding:8px}input{width:100%;box-sizing:border-box;background:#1c1c1e;border:0;border-radius:10px;color:#fff;padding:12px;font:inherit;outline:0}input::placeholder{color:#6e6e73}';
+function pipRender(){
+  if(!pipWin) return;
+  if(pipWin.closed){pipWin=null;return;}
+  var l=pipList(), d=pipWin.document, ul=d.getElementById('l'), h=d.getElementById('h');
+  if(!ul||!l) return;
+  h.textContent=l.name;var sm=d.createElement('small');sm.textContent=S.lists.length>1?'눌러서 목록 바꾸기':'';h.appendChild(sm);
+  ul.textContent='';
+  var n=l.items.filter(function(x){return !x.d}).length, k=0;
+  l.items.forEach(function(x){
+    var li=d.createElement('li'), b=d.createElement('button');
+    b.type='button';b.textContent=x.t;
+    if(x.d) li.className='d'; else {b.style.background=colorAt(k,n);k++;}
+    b.addEventListener('click',function(){var ll=pipList();if(ll&&flipItem(ll,x.id)){try{sfx(x.d?'undone':'done',0)}catch(e){}commit();render();}});
+    li.appendChild(b);ul.appendChild(li);
+  });
+}
+function pipOpen(){
+  if(pipWin&&!pipWin.closed){try{pipWin.focus()}catch(e){}return;}
+  if(!pipSupported()){note('이 브라우저에서는 작은 창을 띄울 수 없어요 (크롬·엣지 PC 버전에서 가능)');return;}
+  window.documentPictureInPicture.requestWindow({width:340,height:480}).then(function(w){
+    pipWin=w;var d=w.document;
+    d.title='Tempo';
+    var st=d.createElement('style');st.textContent=PIP_CSS;d.head.appendChild(st);
+    d.body.innerHTML='<h1 id="h" title="눌러서 다른 목록 보기"></h1><ul id="l"></ul><form id="f"><input id="i" placeholder="다음 행동 추가 (Enter)" autocomplete="off"></form>';
+    d.getElementById('h').addEventListener('click',function(){
+      if(S.lists.length<2) return;
+      var i=S.lists.findIndex(function(x){return x.id===lastListId});
+      lastListId=S.lists[(i+1)%S.lists.length].id;pipRender();
+    });
+    d.getElementById('f').addEventListener('submit',function(ev){
+      ev.preventDefault();var inp=d.getElementById('i'), v=inp.value.trim(), l=pipList();
+      if(!v||!l) return;
+      l.items.splice(l.items.filter(function(x){return !x.d}).length,0,{id:uid(),t:v.slice(0,200),d:false});
+      inp.value='';try{sfx('add')}catch(e){}commit();render();
+    });
+    w.addEventListener('pagehide',function(){pipWin=null});
+    pipRender();
+  },function(){note('작은 창을 열지 못했어요')});
+}
+pipBtn.addEventListener('click',pipOpen);
+
+/* 텍스트 동기화 (Simplenote 등): "# 목록 · 날짜" + "- [ ] 항목" / "- [x] 완료" */
+function textList(){return view.kind==='list'?curList():pipList()}
+function toText(l){
+  return '# '+l.name+' · '+today()+'\n'+l.items.map(function(x){return '- ['+(x.d?'x':' ')+'] '+x.t}).join('\n')+'\n';
+}
+function parseText(raw){
+  var name=null, items=[];
+  String(raw).split(/\r?\n/).forEach(function(line){
+    var t=line.trim();if(!t) return;
+    var h=t.match(/^#{1,3}\s+(.+)$/);
+    if(h){if(name===null) name=h[1].replace(/\s*[·|]\s*\d{4}-\d{2}-\d{2}.*$/,'').replace(/\s+\d{4}-\d{2}-\d{2}$/,'').trim();return;}
+    var c=t.match(/^(?:[-*+]\s*)?\[( |x|X)\]\s*(.*)$/);
+    if(c){if(c[2]) items.push({t:c[2].trim(),d:c[1]!==' '});return;}
+    var b=t.match(/^[-*•+]\s+(.+)$/);
+    items.push({t:(b?b[1]:t).trim(),d:false});
+  });
+  return {name:name,items:items};
+}
+$('#shTxtCopy').addEventListener('click',function(){
+  var l=textList();if(!l){shMsg.textContent='복사할 목록이 없어요';return;}
+  var t=toText(l);shBox.value=t;
+  copyText(t).then(function(){shMsg.textContent='"'+l.name+'" 목록을 복사했어요. 메모 앱에 붙여넣어 저장하세요.\n메모 앱에서 고친 뒤에는 그 글을 여기에 붙여넣고 "텍스트 반영"을 눌러요.'},
+    function(){try{shBox.focus();shBox.select()}catch(e){}shMsg.textContent='자동 복사가 안 돼요. 위 글자를 전체 선택해서 직접 복사해줘'});
+});
+$('#shTxtImp').addEventListener('click',function(){
+  var raw=shBox.value.trim();
+  if(!raw){shMsg.textContent='먼저 메모 앱의 글을 위 칸에 붙여넣어줘';return;}
+  var p=parseText(raw);
+  if(!p.items.length){shMsg.textContent='항목을 찾지 못했어요. 한 줄에 하나씩 "- [ ] 할 일" 형식이면 돼요';return;}
+  var l=p.name?S.lists.find(function(x){return x.name===p.name}):textList(), made=false;
+  snap('텍스트를 반영했어요');
+  if(!l){l={id:uid(),name:p.name.slice(0,200)||'가져온 목록',items:[]};S.lists.push(l);made=true;}
+  var added=0, changed=0;
+  p.items.forEach(function(q){
+    var ex=l.items.find(function(x){return x.t===q.t});
+    if(ex){if(!!ex.d!==q.d){flipItem(l,ex.id);changed++;}}
+    else{var it={id:uid(),t:q.t.slice(0,200),d:q.d};if(q.d) l.items.push(it); else l.items.splice(l.items.filter(function(x){return !x.d}).length,0,it);added++;}
+  });
+  commit();render();
+  closeSheet();
+  toastTx.textContent='"'+l.name+'"'+(made?' 새 목록 · ':' · ')+'추가 '+added+'개 · 완료 상태 변경 '+changed+'개';
+});
+
 /* ---------- 렌더 ---------- */
 var els=new Map(), anim=false, sel=null, editing=null, titleEditing=false, g=null, pullOff=0;
 
@@ -608,6 +805,7 @@ function render(){
   listEl.style.height=(m.length*RH)+'px';
   layout(m.length);
   chrome(m);
+  pipRender();notifPush();
 }
 /* 항목이 적을 때는 화면 세로 중앙보다 살짝 위에서 시작해서, 늘어날수록 위아래로 차오르다가 가득 차면 맨 위부터 (아래 안내 영역 150px은 항상 남김) */
 var TAIL_MIN=150, LIFT=0.4;   // 0.5=정중앙, 작을수록 위쪽 (0.4 = 정중앙보다 살짝 위)
@@ -630,6 +828,7 @@ function chrome(m){
   if(!titleEditing){
     titleEl.textContent=home?'Tempo':((curList()||{}).name||'이름 없음');
   }
+  titleEl.title=home?'':'눌러서 목록 이름 바꾸기 (F2)';
   var dn=home?0:arr().filter(function(x){return x.d}).length;
   clrBtn.hidden=!dn;clrBtn.textContent='완료한 '+dn+'개 지우기';
   if(!m.length){
@@ -640,13 +839,13 @@ function chrome(m){
   }
   helpEl.textContent=home
     ?'← 밀면 삭제  /  아래로 당기면 새 목록  /  N 새 목록 · ↑↓ 선택 · Enter 열기 · ⌘Z 되돌리기'
-    :'→ 밀면 완료 · ← 밀면 삭제  /  아래로 당기면 새 항목  /  N 새 항목 · ↑↓ 선택 · Space 완료 · ⌫ 삭제 · ⌘Z 되돌리기';
+    :'→ 밀면 완료 · ← 밀면 삭제  /  아래로 당기면 새 항목  /  N 새 항목 · ↑↓ 선택 · Space 완료 · ⌫ 삭제 · ⌘Z 되돌리기 · 위 제목을 누르면 목록 이름 변경';
 }
 function applySel(){els.forEach(function(el,id){el.classList.toggle('sel',id===sel)})}
 function scrollToSel(){var el=els.get(sel);if(el&&el.scrollIntoView) el.scrollIntoView({block:'nearest'})}
 
 function setView(v){
-  view=v;sel=null;
+  view=v;sel=null;if(v.kind==='list') lastListId=v.id;
   try{localStorage.setItem(LS_VIEW,JSON.stringify(v))}catch(e){}
   els.forEach(function(el){el.remove()});els.clear();
   anim=false;render();anim=true;
@@ -1114,6 +1313,7 @@ undoBtn.addEventListener('click',undo);
 document.addEventListener('keydown',function(e){
   if(sheetOpen){if(e.key==='Escape'){e.preventDefault();closeSheet();}return;}
   if(editing||titleEditing) return;
+  if(e.key==='F2'&&view.kind==='list'){e.preventDefault();startTitleEdit();return;}
   var k=e.key, mod=e.metaKey||e.ctrlKey;
   if(mod&&(k==='z'||k==='Z')){e.preventDefault();undo();return;}
   if(e.altKey) return;

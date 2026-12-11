@@ -1,0 +1,102 @@
+// 목록 도구: 이름 변경 안내(F2·밑줄) · Simplenote용 텍스트 동기화 · 알림(고른 목록) · 작은 창(항상 위) · 배경화면 파일
+const { serve, launch } = require('./lib');
+const assert = require('assert');
+const fs = require('fs'), path = require('path');
+(async () => {
+  const { srv, url } = await serve(); const br = await launch();
+  const ctx = await br.newContext({ viewport: { width: 1000, height: 800 } });
+  await ctx.addInitScript(() => {            // 헤드리스 크롬은 알림 권한을 줄 수 없어서 알림 API 를 모의 (앱이 보내는 제목·내용·tag 를 검증)
+    window.__notifs = {};
+    Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
+    Notification.requestPermission = () => Promise.resolve('granted');
+    ServiceWorkerRegistration.prototype.showNotification = function (t, o) { window.__notifs[o.tag] = { t, b: o.body, silent: o.silent }; return Promise.resolve(); };
+    ServiceWorkerRegistration.prototype.getNotifications = function (f) { const x = window.__notifs[f && f.tag]; return Promise.resolve(x ? [{ close() { delete window.__notifs[f.tag]; } }] : []); };
+  });
+  await ctx.addInitScript(() => {            // 작은 창(Document PiP) 모의: iframe 의 window 를 돌려줌
+    Object.defineProperty(window, 'documentPictureInPicture', { configurable: true, value: { requestWindow: () => new Promise(res => {
+      const f = document.createElement('iframe'); f.id = 'fakepip'; f.style.cssText = 'position:fixed;right:0;bottom:0;width:340px;height:480px;z-index:99';
+      document.body.appendChild(f); res(f.contentWindow); }) } });
+  });
+  const p = await ctx.newPage(); p.on('pageerror', e => { throw e; });
+  await p.goto(url); await p.waitForSelector('.row');
+  await p.evaluate(() => navigator.serviceWorker.ready);
+  const data = () => p.evaluate(() => JSON.parse(localStorage.getItem('next-actions-v1')).lists);
+  const listOf = async n => (await data()).find(l => l.name === n);
+  const add = async s => { await p.keyboard.press('n'); await p.keyboard.type(s); await p.keyboard.press('Enter'); await p.waitForTimeout(250); };
+
+  // 1) 목록 이름 변경: 제목에 마우스를 올리면 밑줄, 클릭/F2 로 수정
+  assert(await p.evaluate(() => document.body.classList.contains('inlist')), '시작은 목록 화면');
+  await p.hover('#title');
+  assert(/underline/.test(await p.evaluate(() => getComputedStyle(document.querySelector('#title')).textDecorationLine)), '제목 hover 밑줄');
+  assert(/이름/.test(await p.getAttribute('#title', 'title')), '제목 툴팁');
+  await p.mouse.move(5, 400);
+  await p.keyboard.press('F2'); await p.waitForSelector('#title input');
+  await p.keyboard.press('Control+a'); await p.keyboard.type('오늘 현장'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  assert(await listOf('오늘 현장'), 'F2 로 이름 변경 저장');
+  await p.click('#title'); await p.waitForSelector('#title input'); await p.keyboard.press('Escape');
+  assert.strictEqual(await p.textContent('#title'), '오늘 현장', 'Esc 는 취소');
+
+  // 2) 텍스트 동기화
+  await add('차단기 점검'); await add('사진 정리'); await add('견적서');
+  await p.keyboard.press('ArrowDown'); await p.keyboard.press('Space'); await p.waitForTimeout(300);   // 하나 완료
+  await p.click('#sync'); await p.click('#shMore summary'); await p.click('#shTxtCopy');
+  const txt = await p.inputValue('#shBox');
+  assert(/^# 오늘 현장 · \d{4}-\d{2}-\d{2}\n/.test(txt) && /- \[ \] /.test(txt) && /- \[x\] /.test(txt), '텍스트 형식: ' + txt);
+  const done0 = (await listOf('오늘 현장')).items.filter(x => x.d).map(x => x.t)[0];
+  // 메모 앱에서 고친 글: 새 줄 추가 + 완료 표시 변경 + 한 줄 삭제(삭제는 반영 안 함)
+  const edited = '# 오늘 현장 · 2026-12-11\n- [ ] 메모앱에서 추가한 줄\n- [x] 사진 정리\n- [ ] ' + done0 + '\n';
+  await p.fill('#shBox', edited); await p.click('#shTxtImp'); await p.waitForTimeout(400);
+  let L = await listOf('오늘 현장');
+  assert(L.items.some(x => x.t === '메모앱에서 추가한 줄' && !x.d), '새 줄 추가');
+  assert(L.items.find(x => x.t === '사진 정리').d, '메모 앱에서 완료 → 앱도 완료');
+  assert(!L.items.find(x => x.t === done0).d, '메모 앱에서 완료 취소 → 앱도 취소');
+  assert(L.items.some(x => x.t === '견적서' || x.t === '차단기 점검'), '지운 줄은 그대로 둠');
+  // 헤더가 다른 새 목록
+  await p.click('#sync'); await p.click('#shMore summary'); await p.fill('#shBox', '# 장보기 · 2026-12-11\n- [ ] 우유\n- [x] 계란\n'); await p.click('#shTxtImp'); await p.waitForTimeout(400);
+  const G = await listOf('장보기'); assert(G && G.items.length === 2 && G.items[1].d, '새 목록 생성');
+  // 되돌리기
+  await p.click('#undo'); await p.waitForTimeout(300); assert(!(await listOf('장보기')), '텍스트 반영 되돌리기');
+
+  // 3) 알림: 고른 목록의 할 일이 알림으로 (SW 알림)
+  const notifs = () => p.evaluate(() => Object.values(window.__notifs));
+  await p.click('#sync');
+  const opts = await p.$$eval('#shNotifList option', o => o.map(x => x.textContent));
+  assert(opts.includes('오늘 현장') && opts.includes('사용법'), '목록 선택지: ' + opts);
+  await p.selectOption('#shNotifList', { label: '오늘 현장' });
+  await p.click('#shNotif'); await p.waitForFunction(() => document.querySelector('#shNotif').textContent === '알림 끄기', null, { timeout: 5000 });
+  await p.waitForTimeout(500);
+  let n = await notifs(); assert.strictEqual(n.length, 1, '알림 1개');
+  assert(/오늘 현장/.test(n[0].t) && /메모앱에서 추가한 줄/.test(n[0].b) && !/사진 정리/.test(n[0].b), '알림에 고른 목록의 남은 할 일: ' + JSON.stringify(n));
+  await p.selectOption('#shNotifList', { label: '사용법' }); await p.waitForTimeout(600);
+  n = await notifs(); assert.strictEqual(n.length, 1, '같은 알림을 갱신'); assert(/사용법/.test(n[0].t) && /오른쪽으로 밀면 완료/.test(n[0].b), '다른 목록으로 교체: ' + JSON.stringify(n));
+  await p.selectOption('#shNotifList', { label: '오늘 현장' }); await p.waitForTimeout(500);
+  await p.click('#shClose2').catch(() => {}); await p.keyboard.press('Escape');
+  await p.waitForSelector('.row'); await add('알림 갱신 확인'); await p.waitForTimeout(1500);
+  n = await notifs(); assert(/알림 갱신 확인/.test(n[0].b), '항목을 더하면 알림도 갱신: ' + JSON.stringify(n));
+  await p.click('#sync'); await p.click('#shNotif'); await p.waitForTimeout(500);
+  assert.strictEqual((await notifs()).length, 0, '끄면 알림 사라짐');
+  await p.keyboard.press('Escape');
+
+  // 4) 작은 창(항상 위)
+  assert(!(await p.$eval('#pip', e => e.hidden)), '작은 창 버튼(지원 브라우저)');
+  await p.click('#pip'); await p.waitForSelector('#fakepip');
+  const fr = p.frame({ url: 'about:blank' }) || p.frames()[1];
+  await fr.waitForSelector('#l li');
+  const before = await fr.$$eval('#l li', l => l.length);
+  assert(before >= 3, '작은 창에 항목 표시: ' + before);
+  const first = await fr.$eval('#l li button', b => b.textContent);
+  await fr.click('#l li button'); await p.waitForTimeout(400);
+  assert((await data()).flatMap(l => l.items).find(x => x.t === first).d, '작은 창에서 눌러 완료');
+  await fr.fill('#i', '작은 창에서 추가'); await fr.press('#i', 'Enter'); await p.waitForTimeout(400);
+  assert((await data()).flatMap(l => l.items).some(x => x.t === '작은 창에서 추가' && !x.d), '작은 창에서 추가');
+  await p.click('#pip');   // 이미 열려 있으면 포커스만 (창을 또 만들지 않음)
+  assert.strictEqual(await p.$$eval('#fakepip', f => f.length), 1, '창 중복 없음');
+
+  // 5) 배경화면 파일 (아이폰 잠금·홈, PC 16:9, 맥 16:10)
+  const dimJ = f => { const d = fs.readFileSync(path.join(__dirname, '..', 'wallpapers', f)); let i = 2; while (i < d.length) { if (d[i] !== 0xFF) { i++; continue; } const m = d[i + 1]; if (m >= 0xC0 && m <= 0xC3) return [d.readUInt16BE(i + 7), d.readUInt16BE(i + 5)]; i += 2 + d.readUInt16BE(i + 2); } };
+  assert.deepStrictEqual(dimJ('tempo-iphone-lock.jpg'), [1290, 2796]); assert.deepStrictEqual(dimJ('tempo-iphone-home.jpg'), [1290, 2796]);
+  assert.deepStrictEqual(dimJ('tempo-desktop-4k.jpg'), [3840, 2160]); assert.deepStrictEqual(dimJ('tempo-mac-16x10.jpg'), [3024, 1890]);
+  for (const a of await p.$$eval('#shWall a', l => l.map(x => x.getAttribute('href')))) assert(fs.existsSync(path.join(__dirname, '..', a)), '링크 파일: ' + a);
+
+  await br.close(); srv.close(); console.log('PASS tools');
+})().catch(e => { console.error(e); process.exit(1); });

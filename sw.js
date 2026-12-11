@@ -35,3 +35,12 @@ self.addEventListener('fetch', e => {
     return (await net) || Response.error();
   })());
 });
+
+// 알림을 누르면 열려 있는 앱 창으로 가고, 없으면 새로 연다
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    for (const c of cs) if ('focus' in c) return c.focus();
+    return self.clients.openWindow('./');
+  }));
+});
