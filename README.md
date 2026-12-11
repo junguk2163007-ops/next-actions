@@ -31,14 +31,14 @@ The interface is deliberately narrow (a single 430 px column, even on a desktop 
 
 Both launch it without browser chrome. On a wide window the app stays a centred 430 px column.
 
-Note: on iOS a home-screen app has its own storage, separate from Safari — paste the sync code *inside the installed app*.
+Note: on iOS a home-screen app has its own storage, separate from Safari — open the personal address or use *Connect from clipboard* *inside the installed app*.
 
 ## How sync works (optional)
 
 1. Create a private repository for the data (for example `next-actions-data`).
 2. GitHub → **Settings → Developer settings → Fine-grained tokens** → grant access to that repository only, with **Contents: Read and write**.
 3. Open **Sync** in the app and paste the token. A default repository is baked into the app; to use another one, enter `owner/repo token`.
-4. On a second device, use **Copy connection code** on the first device and paste the code into the app.
+4. On a second device, tap **Copy my personal address** on the first device and open that address (or copy it and tap **Connect from clipboard**). The address carries the key in its `#fragment`, which is never sent to a server — treat it like a password.
 
 When two devices edit at once, newly added lists and items are merged; for the rest, the last save wins. Tokens are stored only in each device's `localStorage`.
 
@@ -89,7 +89,7 @@ Tempo는 Clear 스타일의 제스처 투두 웹앱입니다. 지금 할 "다음
 1. 비공개 저장소를 하나 만든다 (예: `next-actions-data`). 공개 저장소는 앱이 거부한다.
 2. GitHub → Settings → Developer settings → Fine-grained tokens → 그 저장소만 선택, **Contents: Read and write**.
 3. 앱의 "동기화 켜기"에 토큰을 붙여넣는다. (토큰만 붙여넣으면 기본 저장소 `junguk2163007-ops/claude-private`를 쓰고, 다른 저장소는 `주인/저장소 토큰`으로 입력)
-4. 다른 기기: 첫 기기에서 "연결 코드 복사" → 다른 기기 앱에 붙여넣기.
+4. 다른 기기: 첫 기기에서 "내 전용 주소 복사" → 그 주소를 열거나, 복사한 뒤 앱의 "클립보드로 연결" 한 번. (주소 안에 열쇠가 들어 있으니 비밀번호처럼 다룰 것 — 메모 앱·메시지로 나에게 보내 두면 편하다.)
 
 동시에 편집하면 새로 추가한 목록·항목은 합치고, 그 외 같은 항목은 마지막 저장이 이긴다.
 토큰은 각 기기의 localStorage에만 저장된다.

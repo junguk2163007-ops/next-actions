@@ -161,10 +161,11 @@ body:not(.inlist) #title::before{content:"";display:inline-block;width:19px;heig
     <h2 id="shT">실시간 동기화</h2>
     <div id="shOff" class="col" style="display:flex;flex-direction:column;gap:12px">
       <p>아이폰과 맥이 같은 목록을 실시간으로 공유해요.
-내 비공개 GitHub 저장소에 저장돼요. 첫 기기는 토큰, 다른 기기는 연결 코드를 붙여넣으면 돼요.</p>
-      <textarea id="shIn" placeholder="토큰 붙여넣기&#10;(다른 기기는 연결 코드 붙여넣기)" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+내 비공개 GitHub 저장소에 저장돼요. 첫 기기는 토큰을 붙여넣고, 다른 기기는 "내 전용 주소"를 열거나 복사해서 "클립보드로 연결"을 누르면 돼요.</p>
+      <textarea id="shIn" placeholder="토큰 붙여넣기&#10;(다른 기기는 내 전용 주소 붙여넣기)" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
       <div id="shErr"></div>
-      <div class="btns"><button id="shClose1" class="btn" type="button">닫기</button><button id="shGo" class="btn pri" type="button">연결</button></div>
+      <div class="btns"><button id="shPaste" class="btn" type="button">클립보드로 연결</button><button id="shGo" class="btn pri" type="button">연결</button></div>
+      <div class="btns"><button id="shClose1" class="btn" type="button">닫기</button></div>
     </div>
     <div id="shArt" style="display:none;flex-direction:column;gap:12px">
       <p>이 화면은 Claude 계정에 자동으로 동기화돼요. 같은 계정으로 열면 다른 기기에도 나타나요.</p>
@@ -173,7 +174,7 @@ body:not(.inlist) #title::before{content:"";display:inline-block;width:19px;heig
     <div id="shOn" style="display:flex;flex-direction:column;gap:12px">
       <p id="shInfo"></p>
       <div id="shErr2"></div>
-      <div class="btns"><button id="shCopy" class="btn" type="button">연결 코드 복사</button><button id="shNow" class="btn" type="button">지금 동기화</button></div>
+      <div class="btns"><button id="shCopy" class="btn" type="button">내 전용 주소 복사</button><button id="shNow" class="btn" type="button">지금 동기화</button></div>
       <div class="btns"><button id="shOffBtn" class="btn dng" type="button">연결 해제</button><button id="shClose2" class="btn pri" type="button">닫기</button></div>
     </div>
     <details id="shMore">
@@ -193,7 +194,7 @@ body:not(.inlist) #title::before{content:"";display:inline-block;width:19px;heig
 (function(){
 'use strict';
 var RH=64, TH_ADD=56, TH_BACK=132, SW_TH=92, RESIST=0.55;
-var VER='2026-12-11.1';
+var VER='2026-12-11.2';
 var LS='next-actions-v1', LS_SND='next-actions-sound', LS_VIEW='next-actions-view';
 var $=function(s){return document.querySelector(s)};
 var scroller=$('#scroller'), stage=$('#stage'), listEl=$('#list'), tailTx=$('#tailtx'), clrBtn=$('#clr'),
@@ -384,6 +385,7 @@ function parseConn(text){
   });
   return repo&&tok?{o:repo[1],r:repo[2],t:tok,p:'next-actions.json'}:null;
 }
+function personalUrl(){return location.origin+location.pathname+'#sync='+toCode(gh)}
 function ghUrl(){return 'https://api.github.com/repos/'+gh.o+'/'+gh.r+'/contents/'+gh.p}
 function ghHead(x){var h={'Accept':'application/vnd.github+json','Authorization':'Bearer '+gh.t};for(var k in x)h[k]=x[k];return h}
 function errMsg(st,j){
@@ -516,9 +518,16 @@ shGo.addEventListener('click',function(){
   shGo.disabled=true;shErr.textContent='확인 중…';
   ghCheck(c).then(function(){saveGh(c);closeSheet();if(S.rev>0) setUnsent(true);startGh(c);},function(e){shErr.textContent=e.message||'연결할 수 없어요'}).then(function(){shGo.disabled=false});
 });
+$('#shPaste').addEventListener('click',function(){
+  if(!(navigator.clipboard&&navigator.clipboard.readText)){shErr.textContent='이 브라우저는 클립보드 읽기를 막았어요. 아래 칸에 직접 붙여넣어줘';return;}
+  navigator.clipboard.readText().then(function(t){
+    if(!parseConn(t)){shErr.textContent='클립보드에 전용 주소(또는 토큰)가 없어요. 먼저 다른 기기에서 "내 전용 주소 복사"를 눌러줘';return;}
+    shIn.value=t;shGo.click();
+  },function(){shErr.textContent='붙여넣기가 허용되지 않았어요. 아래 칸에 직접 붙여넣어줘'});
+});
 $('#shCopy').addEventListener('click',function(){
   if(!gh) return;
-  copyText(toCode(gh)).then(function(){shErr2.textContent='연결 코드를 복사했어요. 다른 기기에서 붙여넣으면 돼요 (비밀번호처럼 다뤄줘)'},function(){shErr2.textContent='복사하지 못했어요'});
+  copyText(personalUrl()).then(function(){shErr2.textContent='내 전용 주소를 복사했어요. 다른 기기에서 이 주소를 열면 바로 연결돼요 (메모 앱이나 메시지로 나에게 보내두면 편해요 · 비밀번호처럼 다뤄줘)'},function(){shErr2.textContent='복사하지 못했어요'});
 });
 function countItems(lists){return lists.reduce(function(n,l){return n+l.items.length},0)}
 $('#shExp').addEventListener('click',function(){
