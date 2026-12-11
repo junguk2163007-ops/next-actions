@@ -60,6 +60,11 @@ let base;
   puts.length = 0; r = await run(); d = doc(); const L3 = d.lists.find(l => l.name.startsWith(KEY));
   assert(L3.items.find(x => x.t === '19:00 짬뽕').d, 'Tempo 에서 한 완료는 유지'); assert(!L3.items.some(x => x.t === '전구'), 'Tempo 에서 지운 항목은 되살리지 않음'); assert.strictEqual(puts.length, 0);
 
+  // 3b) 메모에서 완료된 항목은 Tempo 에서 미완료여도 완료로 맞춘다
+  d = doc(); d.lists.find(l => l.name.startsWith(KEY)).items.find(x => x.t === '교육자료').d = false;
+  files['next-actions.json'] = { sha: 's' + shaN++, content: JSON.stringify(d) };
+  await run(); d = doc(); assert(d.lists.find(l => l.name.startsWith(KEY)).items.find(x => x.t === '교육자료').d, '메모에서 완료한 건 Tempo 도 완료');
+
   // 4) 메모에서 바뀐 것은 반영: 새 줄 추가 + 완료 표시 변경(이전에 메모에서 미완료였던 항목이 완료로)
   noteHtml = mkNote({ today: span(1, '19:00 짬뽕', '    ') + span(1, '전구', '    ') + '    ✅교육자료<br>\n' + span(0, '새로 적은 일', '    '), tomorrow: span(0, '내일 일', '    ') });
   r = await run(); d = doc(); const L4 = d.lists.find(l => l.name.startsWith(KEY));

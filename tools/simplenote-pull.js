@@ -59,7 +59,7 @@ function applySection(doc, sec, prev) {
       const it = { id: crypto.randomBytes(5).toString('hex'), t: q.t, d: q.d };
       if (q.d) list.items.push(it); else list.items.splice(activeCount(), 0, it);
       changed++;
-    } else if (!!ex.d !== q.d && (pv ? !!pv.d !== q.d : q.d)) {   // 메모에서 완료 표시가 바뀐 경우만 (처음 보는 구간은 완료로만)
+    } else if (!!ex.d !== q.d && (q.d || (pv && !!pv.d !== q.d))) {   // 메모에서 완료된 항목은 항상 Tempo 도 완료 / 완료 취소는 메모에서 바뀐 경우만
       const i = list.items.indexOf(ex); list.items.splice(i, 1); ex.d = q.d;
       if (ex.d) list.items.push(ex); else list.items.splice(activeCount(), 0, ex);
       changed++;
