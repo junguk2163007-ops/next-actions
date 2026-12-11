@@ -89,6 +89,10 @@ const fs = require('fs'), path = require('path');
   assert((await data()).flatMap(l => l.items).find(x => x.t === first).d, '작은 창에서 눌러 완료');
   await fr.fill('#i', '작은 창에서 추가'); await fr.press('#i', 'Enter'); await p.waitForTimeout(400);
   assert((await data()).flatMap(l => l.items).some(x => x.t === '작은 창에서 추가' && !x.d), '작은 창에서 추가');
+  await fr.click('#l li button'); assert.notStrictEqual(await fr.evaluate(() => document.activeElement.id), 'i');
+  await fr.click('#l li.hint'); assert.strictEqual(await fr.evaluate(() => document.activeElement.id), 'i', '작은 창 빈 곳을 누르면 입력칸으로');
+  await p.keyboard.type('빈곳 눌러 추가'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  assert((await data()).flatMap(l => l.items).some(x => x.t === '빈곳 눌러 추가' && !x.d), '빈 곳 눌러 새 행동 추가');
   await p.click('#pip');   // 이미 열려 있으면 포커스만 (창을 또 만들지 않음)
   assert.strictEqual(await p.$$eval('#fakepip', f => f.length), 1, '창 중복 없음');
 

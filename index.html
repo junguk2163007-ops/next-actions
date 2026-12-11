@@ -34,6 +34,19 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webki
 input,textarea{-webkit-user-select:text;user-select:text}
 img,svg{-webkit-user-drag:none}
 [hidden]{display:none!important}
+/* 넓은 화면(윈도우·맥 브라우저): 가운데 한 열은 그대로 두고 양옆을 브랜드 배경으로 채움 */
+@media (min-width:760px){
+  html{background:radial-gradient(ellipse 60% 70% at 50% 42%,rgba(240,86,64,.16),rgba(240,86,64,0) 70%),radial-gradient(ellipse 80% 40% at 50% 112%,rgba(222,158,40,.10),rgba(0,0,0,0) 70%),#050506}
+  body{background:transparent}
+  body::before{content:"";position:fixed;z-index:-1;top:0;bottom:0;left:50%;width:calc(var(--maxw) + 2px);transform:translateX(-50%);background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.05),0 0 90px 10px rgba(0,0,0,.65)}
+}
+@media (min-width:1080px){
+  html{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='96 104 320 304' opacity='.17'%3E%3Crect x='96' y='104' width='320' height='64' rx='20' fill='%23EC344C'/%3E%3Crect x='200' y='184' width='112' height='64' rx='20' fill='%23F05640'/%3E%3Crect x='200' y='264' width='112' height='64' rx='20' fill='%23EC8030'/%3E%3Crect x='200' y='344' width='112' height='64' rx='20' fill='%23DE9E28'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 200' opacity='.13'%3E%3Ctext x='320' y='128' text-anchor='middle' font-family='Inter,Helvetica Neue,Arial,sans-serif' font-weight='800' font-size='150' letter-spacing='-5' fill='%23fff'%3ETempo%3C/text%3E%3Ctext x='320' y='182' text-anchor='middle' font-family='Apple SD Gothic Neo,Malgun Gothic,Noto Sans KR,sans-serif' font-size='24' fill='%23fff'%3E하나씩, 멈추지 않고.%3C/text%3E%3C/svg%3E"),radial-gradient(ellipse 60% 70% at 50% 42%,rgba(240,86,64,.16),rgba(240,86,64,0) 70%),radial-gradient(ellipse 80% 40% at 50% 112%,rgba(222,158,40,.10),rgba(0,0,0,0) 70%);
+    background-repeat:no-repeat;background-color:#050506;
+    background-size:min(15vw,230px) auto,min(22vw,360px) auto,auto,auto;
+    background-position:calc(50% - 215px - (100vw - 430px) / 4) 50%,calc(50% + 215px + (100vw - 430px) / 4) 50%,0 0,0 0}
+  html::before{content:none}
+}
 
 #app{height:100%;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
 #bar{flex:none;width:100%;max-width:var(--maxw);margin:0 auto;height:62px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
@@ -195,6 +208,9 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
       <select id="shNotifList" aria-label="알림에 띄울 목록"></select>
       <div class="btns"><button id="shNotif" class="btn" type="button">알림 켜기</button></div>
       <div id="shNotifMsg"></div>
+      <!--W--><h3>아이폰 잠금화면 위젯 (목록이 바뀌면 같이 바뀜)</h3>
+      <p>1) 앱스토어에서 무료 앱 "Scriptable" 설치 → 2) 아래 버튼으로 스크립트 복사 → 3) Scriptable에서 새 스크립트에 붙여넣고 이름을 Tempo로 저장, ▶ 한 번 실행 → 4) 잠금화면 길게 누르기 → 위젯 추가 → Scriptable → 직사각형 → 위젯을 눌러 Script: Tempo, Parameter: 보여줄 목록 이름. 동기화가 켜져 있어야 해요. (스크립트에 연결 열쇠가 들어 있으니 남에게 보여주지 마세요)</p>
+      <div class="btns"><button id="shWidget" class="btn" type="button">위젯 스크립트 복사</button></div><!--/W-->
       <h3>배경화면 받기 (길게 눌러 저장 → 배경화면으로 설정)</h3>
       <div id="shWall">
         <a href="wallpapers/tempo-iphone-lock.jpg" download>아이폰 잠금화면</a>
@@ -222,7 +238,7 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
 (function(){
 'use strict';
 var RH=64, TH_ADD=56, TH_BACK=132, SW_TH=92, RESIST=0.55;
-var VER='2026-12-11.5';
+var VER='2026-12-11.6';
 var LS='next-actions-v1', LS_SND='next-actions-sound', LS_VIEW='next-actions-view';
 var $=function(s){return document.querySelector(s)};
 var scroller=$('#scroller'), stage=$('#stage'), listEl=$('#list'), tailTx=$('#tailtx'), clrBtn=$('#clr'),
@@ -652,6 +668,14 @@ function toolsRefresh(){
   $('#shNotif').textContent=notifEnabled()?'알림 끄기':'알림 켜기';
   $('#shNotifMsg').textContent='';
 }
+if($('#shWidget')) $('#shWidget').addEventListener('click',function(){
+  var m=$('#shNotifMsg');
+  if(!gh){m.textContent='먼저 위쪽에서 동기화를 켜줘. 위젯이 내 목록을 읽으려면 연결이 필요해요.';return;}
+  fetch('widgets/tempo-widget.js',{cache:'no-cache'}).then(function(r){if(!r.ok) throw new Error('fetch');return r.text()}).then(function(t){
+    var out=t.replace("const CONN = '';","const CONN = '"+toCode(gh)+"';");
+    return copyText(out);
+  }).then(function(){m.textContent='위젯 스크립트를 복사했어요. Scriptable에서 새 스크립트에 붙여넣어줘.'},function(){m.textContent='복사하지 못했어요. 인터넷 연결을 확인해줘.'});
+});
 $('#shNotifList').addEventListener('change',function(){
   try{localStorage.setItem(LS_NOTIF_LIST,this.value)}catch(e){}
   notifPush(true);
@@ -682,6 +706,7 @@ var PIP_CSS='html,body{margin:0;height:100%;background:#000;color:#fff;font:16px
  +'li button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid rgba(0,0,0,.2);color:#fff;font:inherit;font-weight:600;padding:14px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
  +'li.d button{background:#161618!important;color:#6e6e73;text-decoration:line-through;font-weight:500}'
  +'li button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:-2px}'
+ +'li.hint{padding:16px 14px;color:#48484a;font-size:13px;text-align:center}'
  +'form{padding:8px}input{width:100%;box-sizing:border-box;background:#1c1c1e;border:0;border-radius:10px;color:#fff;padding:12px;font:inherit;outline:0}input::placeholder{color:#6e6e73}';
 function pipRender(){
   if(!pipWin) return;
@@ -698,6 +723,7 @@ function pipRender(){
     b.addEventListener('click',function(){var ll=pipList();if(ll&&flipItem(ll,x.id)){try{sfx(x.d?'undone':'done',0)}catch(e){}commit();render();}});
     li.appendChild(b);ul.appendChild(li);
   });
+  var hl=d.createElement('li');hl.className='hint';hl.textContent='빈 곳을 누르면 새 행동 추가';ul.appendChild(hl);
 }
 function pipOpen(){
   if(pipWin&&!pipWin.closed){try{pipWin.focus()}catch(e){}return;}
@@ -706,7 +732,7 @@ function pipOpen(){
     pipWin=w;var d=w.document;
     d.title='Tempo';
     var st=d.createElement('style');st.textContent=PIP_CSS;d.head.appendChild(st);
-    d.body.innerHTML='<h1 id="h" title="눌러서 다른 목록 보기"></h1><ul id="l"></ul><form id="f"><input id="i" placeholder="다음 행동 추가 (Enter)" autocomplete="off"></form>';
+    d.body.innerHTML='<h1 id="h" title="눌러서 다른 목록 보기"></h1><ul id="l"></ul><form id="f"><input id="i" placeholder="새 행동 입력 후 Enter" autocomplete="off"></form>';
     d.getElementById('h').addEventListener('click',function(){
       if(S.lists.length<2) return;
       var i=S.lists.findIndex(function(x){return x.id===lastListId});
@@ -717,6 +743,10 @@ function pipOpen(){
       if(!v||!l) return;
       l.items.splice(l.items.filter(function(x){return !x.d}).length,0,{id:uid(),t:v.slice(0,200),d:false});
       inp.value='';try{sfx('add')}catch(e){}commit();render();
+    });
+    d.body.addEventListener('click',function(ev){      // 빈 곳을 누르면 바로 새 행동 입력
+      var t=ev.target;if(t.closest&&t.closest('button,input,h1')) return;
+      var inp=d.getElementById('i');inp.focus();
     });
     w.addEventListener('pagehide',function(){pipWin=null});
     pipRender();
