@@ -1,0 +1,27 @@
+# Simplenote 공개 링크의 오늘/내일 날짜 구간을 Tempo 데이터(비공개 저장소)에 반영 (한 방향, 몇 분 간격)
+# 비밀값(Settings → Secrets and variables → Actions)이 없으면 아무것도 하지 않고 끝난다.
+#   SIMPLENOTE_URL : 메모 공개 링크      DATA_TOKEN : 비공개 데이터 저장소 Contents 읽기/쓰기 토큰
+# 이 저장소는 공개라 로그가 공개된다 → 스크립트는 메모 내용·주소·토큰을 절대 출력하지 않는다.
+name: simplenote pull
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: simplenote-pull
+  cancel-in-progress: false
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - name: pull
+        env:
+          SIMPLENOTE_URL: ${{ secrets.SIMPLENOTE_URL }}
+          DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
+        run: node tools/simplenote-pull.js
