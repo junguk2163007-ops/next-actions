@@ -1,5 +1,5 @@
-/* 다음 행동 · 오프라인 실행용 서비스 워커 (앱 파일만 캐시, 동기화 요청은 건드리지 않음) */
-const V = 'na-shell-v2';
+/* Tempo · 오프라인 실행용 서비스 워커 (앱 파일만 캐시, 동기화 요청은 건드리지 않음) */
+const V = 'na-shell-v3';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 

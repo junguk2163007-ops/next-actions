@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="다음 행동">
+<meta name="apple-mobile-web-app-title" content="Tempo">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" href="icons/icon-192.png">
@@ -18,7 +18,7 @@
 <link rel="apple-touch-startup-image" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/splash-430x932.png">
 <link rel="apple-touch-startup-image" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/splash-390x844.png">
 <link rel="apple-touch-startup-image" media="(device-width:428px) and (device-height:926px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/splash-428x926.png">
-<title>다음 행동</title>
+<title>Tempo</title>
 <style>
 /* 한 화면 앱 · 검은 바탕 위에 빨강→노랑 행 · 제스처로 조작 */
 :root{
@@ -42,7 +42,8 @@ img,svg{-webkit-user-drag:none}
 #back{justify-self:start;font-size:18px;font-weight:600;color:#d1d1d6!important;gap:2px;visibility:hidden}
 body.inlist #back{visibility:visible}
 #title{justify-self:center;font-size:21px;font-weight:700;letter-spacing:-.015em;color:#fff;max-width:48vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:10px 6px;border-radius:8px;cursor:pointer;min-width:60px;text-align:center}
-body:not(.inlist) #title{cursor:default}
+body:not(.inlist) #title{cursor:default;font-size:23px;font-weight:800;letter-spacing:-.035em}
+body:not(.inlist) #title::before{content:"";display:inline-block;width:19px;height:18px;margin-right:9px;vertical-align:-1px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='96 104 320 304'%3E%3Crect x='96' y='104' width='320' height='64' rx='20' fill='%23EC344C'/%3E%3Crect x='200' y='184' width='112' height='64' rx='20' fill='%23F05640'/%3E%3Crect x='200' y='264' width='112' height='64' rx='20' fill='%23EC8030'/%3E%3Crect x='200' y='344' width='112' height='64' rx='20' fill='%23DE9E28'/%3E%3C/svg%3E") center/contain no-repeat}
 #title input{width:44vw;max-width:260px;background:transparent;border:0;border-bottom:1px solid #636366;outline:0;color:#fff;font:inherit;letter-spacing:inherit;text-align:center;padding:0 0 2px}
 #right{justify-self:end;display:flex;align-items:center;gap:2px}
 #sync{display:inline-flex;align-items:center;gap:6px;font-size:12px;letter-spacing:.01em;color:var(--faint);padding:12px 6px;cursor:pointer;border-radius:8px;white-space:nowrap}
@@ -192,7 +193,7 @@ body:not(.inlist) #title{cursor:default}
 (function(){
 'use strict';
 var RH=64, TH_ADD=56, TH_BACK=132, SW_TH=92, RESIST=0.55;
-var VER='2026-12-09.4';
+var VER='2026-12-11.1';
 var LS='next-actions-v1', LS_SND='next-actions-sound', LS_VIEW='next-actions-view';
 var $=function(s){return document.querySelector(s)};
 var scroller=$('#scroller'), stage=$('#stage'), listEl=$('#list'), tailTx=$('#tailtx'), clrBtn=$('#clr'),
@@ -594,7 +595,7 @@ function chrome(m){
   var home=view.kind==='home';
   document.body.classList.toggle('inlist',!home);
   if(!titleEditing){
-    titleEl.textContent=home?'다음 행동':((curList()||{}).name||'이름 없음');
+    titleEl.textContent=home?'Tempo':((curList()||{}).name||'이름 없음');
   }
   var dn=home?0:arr().filter(function(x){return x.d}).length;
   clrBtn.hidden=!dn;clrBtn.textContent='완료한 '+dn+'개 지우기';

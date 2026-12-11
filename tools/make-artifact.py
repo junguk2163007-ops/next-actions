@@ -41,7 +41,7 @@ html = sub_once(r"\(function\(\)\{\n\s*/\* 다른 기기에서 받은 링크.*?\
                 "(function(){\n  applyHash();\n  initRemote();\n})();\n})();\n</script>", html, '시작 블록')
 
 # 6. 아티팩트 규칙: <title> 바로 뒤에 claude:search 메타 (페이지가 무엇인지 2~4문장)
-SEARCH = ('다음 행동은 지금 할 일을 한 줄씩 적는 한국어 투두 앱이다. 검은 바탕에 라즈베리에서 앰버로 이어지는 그라데이션 행이 쌓이고, '
+SEARCH = ('Tempo는 지금 할 다음 행동을 한 줄씩 적는 한국어 투두 앱이다. 검은 바탕에 라즈베리에서 앰버로 이어지는 그라데이션 행이 쌓이고, '
           '오른쪽으로 밀면 완료, 왼쪽으로 밀면 삭제, 위로 당기면 새 항목이 생기며 길게 눌러 순서를 바꾼다. Clear 앱 스타일의 제스처 할 일 목록, 체크리스트, to-do list.')
 html = sub_once(r'(<title>[^<]*</title>)', lambda m: m.group(1) + '\n<meta name="claude:search" content="' + SEARCH + '">', html, 'title')
 

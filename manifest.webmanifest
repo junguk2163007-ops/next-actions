@@ -1,20 +1,37 @@
 {
   "id": "./",
-  "name": "다음 행동",
-  "short_name": "다음 행동",
-  "description": "지금 할 일을 한 줄씩 적는 Clear 스타일 제스처 투두",
+  "name": "Tempo",
+  "short_name": "Tempo",
+  "description": "하나씩, 멈추지 않고. 지금 할 다음 행동을 한 줄씩 쌓는 제스처 투두 앱.",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone"],
+  "display_override": [
+    "standalone"
+  ],
   "orientation": "portrait",
-  "categories": ["productivity"],
+  "categories": [
+    "productivity"
+  ],
   "background_color": "#000000",
   "theme_color": "#000000",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
