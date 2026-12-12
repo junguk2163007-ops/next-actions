@@ -150,6 +150,25 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
 #shVer{font-size:11px;color:#48484a;text-align:center;padding-top:2px}
 #shErr{color:#ff453a;font-size:13px;line-height:1.5;white-space:pre-line}
 #shErr:empty{display:none}
+/* 설정 화면 (Clear 처럼 목록과 같은 색 막대 한 줄 = 설정 하나 · 눌러서 바로 바꿈) */
+#cfg{position:fixed;inset:0;z-index:26;display:none}
+#cfg.on{display:block;animation:stagein .22s ease-out}
+#cfgIn{height:100%;width:100%;max-width:var(--maxw);margin:0 auto;background:#000;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#cfgBar{flex:none;height:62px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 10px}
+#cfgBar h2{margin:0;font-size:27px;font-weight:700;letter-spacing:-.02em}
+#cfgBack{justify-self:start;display:inline-flex;align-items:center;font:inherit;font-size:22px;font-weight:600;background:none;border:0;color:#d1d1d6;padding:10px 8px;cursor:pointer;border-radius:8px;gap:2px}
+#cfgBack:focus-visible,.crow:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+#cfgList{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.crow{display:flex;align-items:center;gap:12px;width:100%;height:var(--rh);padding:0 max(24px,env(safe-area-inset-left));border:0;font:inherit;font-size:18px;font-weight:600;letter-spacing:-.015em;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.18);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:filter .12s}
+.crow:active{filter:brightness(.9)}
+.crow .tx{flex:1}
+.crow .v{flex:none;font-size:14px;font-weight:600;padding:3px 11px;border-radius:999px;background:rgba(0,0,0,.22);text-shadow:none;white-space:nowrap}
+.crow .sw{display:inline-flex;gap:3px;margin-right:2px}
+.crow .sw i{width:10px;height:10px;border-radius:50%;display:block;box-shadow:0 0 0 1.5px rgba(255,255,255,.55)}
+.cnote{padding:16px 24px 6px;font-size:12.5px;line-height:1.75;color:#6e6e73;white-space:pre-line}
+.cnote:empty{display:none}
+#cfgVer{font-size:11px;color:#48484a;text-align:center;padding:14px 0 0}
+#cfgBtn svg{display:block}
 @media (min-width:600px){#sheet{align-items:center}#panel{border-radius:24px;border-bottom:1px solid rgba(255,255,255,.07)}}
 </style>
 </head>
@@ -165,6 +184,9 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
       </button>
       <button id="snd" type="button" aria-pressed="false" aria-label="소리 켜기">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg>
+      </button>
+      <button id="cfgBtn" type="button" aria-label="설정" title="설정">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.6" fill="#000"/><circle cx="15" cy="17" r="2.6" fill="#000"/></svg>
       </button>
     </div>
   </header>
@@ -182,6 +204,15 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
     </div>
   </main>
   <div id="toast" role="status"><span id="toastTx"></span><button id="undo" type="button">되돌리기</button></div>
+</div>
+<div id="cfg" role="dialog" aria-modal="true" aria-labelledby="cfgT">
+  <div id="cfgIn">
+    <div id="cfgBar">
+      <button id="cfgBack" type="button" aria-label="설정 닫기"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 id="cfgT">설정</h2><span></span>
+    </div>
+    <div id="cfgList"></div>
+  </div>
 </div>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
   <div id="panel">
@@ -245,7 +276,7 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
 (function(){
 'use strict';
 var RH=64, TH_ADD=56, TH_BACK=132, SW_TH=92, RESIST=0.55;
-var VER='2026-12-11.12';
+var VER='2026-12-12.1';
 var LS='next-actions-v1', LS_SND='next-actions-sound', LS_VIEW='next-actions-view';
 var $=function(s){return document.querySelector(s)};
 var scroller=$('#scroller'), stage=$('#stage'), listEl=$('#list'), tailTx=$('#tailtx'), clrBtn=$('#clr'),
@@ -297,7 +328,15 @@ function curList(){return S.lists.find(function(l){return l.id===view.id})}
 function arr(){return view.kind==='home'?S.lists:(curList()||{items:[]}).items}
 function activeCount(){return view.kind==='home'?S.lists.length:arr().filter(function(x){return !x.d}).length}
 
-var RAMP=[[236,52,76],[240,86,64],[236,128,48],[222,158,40]];   // 라즈베리 → 코랄 → 주황 → 앰버
+var THEMES=[
+  {n:'불꽃',r:[[236,52,76],[240,86,64],[236,128,48],[222,158,40]]},      // 라즈베리 → 코랄 → 주황 → 앰버 (기본)
+  {n:'바다',r:[[88,86,214],[38,110,230],[20,150,225],[24,178,200]]},      // 보라빛 파랑 → 하늘 → 청록
+  {n:'숲',r:[[18,120,84],[40,150,72],[88,168,60],[142,172,50]]},          // 초록 → 연두 → 올리브
+  {n:'노을',r:[[118,70,224],[172,64,214],[222,64,170],[244,92,128]]},    // 보라 → 자주 → 분홍
+  {n:'흑백',r:[[58,58,64],[82,82,88],[106,106,112],[130,130,136]]}        // 차분한 회색
+], LS_THEME='next-actions-theme', themeIx=0;
+try{var ti=localStorage.getItem(LS_THEME);if(ti!==null&&THEMES[+ti]) themeIx=+ti}catch(e){}
+var RAMP=THEMES[themeIx].r;
 function colorAt(i,n){
   var span=Math.max(n-1,7), t=Math.min(i/span,1)*(RAMP.length-1), k=Math.min(Math.floor(t),RAMP.length-2), f=t-k, a=RAMP[k], b=RAMP[k+1];
   return 'rgb('+[0,1,2].map(function(c){return Math.round(a[c]+(b[c]-a[c])*f)}).join(',')+')';
@@ -548,7 +587,7 @@ function checkUpdate(force){
   fetch(location.pathname,{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
     var m=t.match(/var VER='([^']+)'/);
     if(!m||m[1]===VER) return;
-    if(editing||titleEditing||g||sheetOpen||(remote&&unsent)||writing||dirty){setTimeout(function(){checkUpdate(true)},15000);return;}   // 입력·저장 중이면 잠시 뒤 다시
+    if(editing||titleEditing||g||sheetOpen||cfgOpen||(remote&&unsent)||writing||dirty){setTimeout(function(){checkUpdate(true)},15000);return;}   // 입력·저장 중이면 잠시 뒤 다시
     location.reload();
   }).catch(function(){});
 }
@@ -1144,7 +1183,10 @@ function applySession(){   // iOS 16.4+ Safari: playback 이어야 무음 스위
   try{ if(navigator.audioSession) navigator.audioSession.type=(sndMode==='loud'?'playback':'ambient'); }catch(e){}
 }
 var hapEl=null;
+var LS_HAP='next-actions-haptic';
+function hapticOn(){try{return localStorage.getItem(LS_HAP)!=='0'}catch(e){return true}}
 function haptic(){
+  if(!hapticOn()) return;
   try{
     if(navigator.vibrate){navigator.vibrate(8);return;}
     if(!hapEl){
@@ -1258,6 +1300,46 @@ sndBtn.addEventListener('click',function(){
   try{localStorage.setItem(LS_SND2,sndMode)}catch(e){}
   applySession();syncSndBtn();note(SND_LABEL[sndMode]);
   if(soundOn()) sfx('done',3);
+});
+
+/* ---------- 설정 화면 ---------- */
+var cfg=$('#cfg'), cfgList=$('#cfgList'), cfgOpen=false, cfgHelp=false;
+var CFG_HELP='← 밀면 삭제 · → 밀면 완료\n아래로 당기면 새 항목(목록 화면에서는 새 목록) · 항목 화면에서 더 크게 당기면 목록으로\n위 제목을 누르면 이름 변경\n컴퓨터: N 새 항목 · ↑↓ 선택 · Space 완료 · ⌫ 삭제 · ⌘Z 되돌리기 · F2 이름 변경';
+function cfgRows(){
+  var rows=[
+    {id:'theme',t:'테마',v:THEMES[themeIx].n,sw:THEMES[themeIx].r,act:function(){setTheme((themeIx+1)%THEMES.length)}},
+    {id:'sound',t:'소리',v:sndMode==='loud'?'켜짐':sndMode==='follow'?'무음 스위치 따름':'꺼짐',act:function(){sndBtn.click()}},
+    {id:'haptic',t:'진동',v:hapticOn()?'켜짐':'꺼짐',act:function(){var on=!hapticOn();try{localStorage.setItem(LS_HAP,on?'1':'0')}catch(e){}if(on) haptic();}}
+  ];
+  if($('#shAutoDate')) rows.push({id:'date',t:'날짜별 목록 자동',v:autoDateOn()?'켜짐':'꺼짐',act:function(){$('#shAutoDate').click()}});
+  rows.push({id:'sync',t:'동기화 · 알림 · 위젯',v:'›',act:function(){closeCfg();openSheet()}});
+  rows.push({id:'help',t:'사용법',v:cfgHelp?'접기':'›',act:function(){cfgHelp=!cfgHelp}});
+  return rows;
+}
+function cfgRender(focusId){
+  var rows=cfgRows(), n=Math.max(rows.length,8), html='';
+  rows.forEach(function(r,i){
+    var sw=r.sw?'<span class="sw" aria-hidden="true">'+r.sw.map(function(c){return '<i style="background:rgb('+c.join(',')+')"></i>'}).join('')+'</span>':'';
+    html+='<button class="crow" type="button" data-id="'+r.id+'" style="background:'+colorAt(i,n)+'"><span class="tx">'+r.t+'</span>'+sw+'<span class="v">'+r.v+'</span></button>';
+  });
+  html+='<div class="cnote" id="cfgNote"></div><div id="cfgVer"></div>';
+  cfgList.innerHTML=html;
+  $('#cfgNote').textContent=cfgHelp?CFG_HELP:'';
+  $('#cfgVer').textContent='Tempo · 버전 '+VER;
+  if(focusId){var f=cfgList.querySelector('[data-id="'+focusId+'"]');if(f) f.focus();}
+}
+function setTheme(i){
+  themeIx=i;RAMP=THEMES[i].r;try{localStorage.setItem(LS_THEME,String(i))}catch(e){}
+  render();if(typeof pipRender==='function'&&pipWin) try{pipRender()}catch(e){}
+}
+function openCfg(){cfgOpen=true;cfgHelp=false;cfg.classList.add('on');cfgRender();var f=cfgList.querySelector('.crow');if(f) try{f.focus({preventScroll:true})}catch(e){}}
+function closeCfg(){cfgOpen=false;cfg.classList.remove('on');try{document.activeElement&&document.activeElement.blur()}catch(e){}}
+$('#cfgBtn').addEventListener('click',openCfg);
+$('#cfgBack').addEventListener('click',closeCfg);
+cfgList.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('.crow');if(!b) return;
+  var r=cfgRows().filter(function(x){return x.id===b.dataset.id})[0];if(!r) return;
+  r.act();if(cfgOpen) cfgRender(r.id);
 });
 
 /* ---------- 제스처 ---------- */
@@ -1468,6 +1550,14 @@ undoBtn.addEventListener('click',undo);
 
 document.addEventListener('keydown',function(e){
   if(sheetOpen){if(e.key==='Escape'){e.preventDefault();closeSheet();}return;}
+  if(cfgOpen){
+    if(e.key==='Escape'){e.preventDefault();closeCfg();}
+    else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      var rs=[].slice.call(cfgList.querySelectorAll('.crow')), ci=rs.indexOf(document.activeElement), ni=e.key==='ArrowDown'?ci+1:ci-1;
+      e.preventDefault();if(rs.length) rs[Math.max(0,Math.min(rs.length-1,ni<0&&ci<0?0:ni))].focus();
+    }
+    return;
+  }
   if(editing||titleEditing) return;
   if(e.key==='F2'&&view.kind==='list'){e.preventDefault();startTitleEdit();return;}
   var k=e.key, mod=e.metaKey||e.ctrlKey;
