@@ -46,14 +46,32 @@ function addDays(key, n) { const d = new Date(Date.UTC(2000 + +key.slice(0, 2), 
 const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
 function dowOf(key) { return DAYS[new Date(Date.UTC(2000 + +key.slice(0, 2), +key.slice(2, 4) - 1, +key.slice(4, 6))).getUTCDay()]; }
 
+// ---- 같은 할 일 판단: 메모에서 글을 조금 고쳐도(앞 글자가 비슷하면) 새 항목으로 만들지 않고 같은 항목으로 본다
+//      맨 앞 시각("19:00 ")과 공백은 무시하고, 정확히 같거나 · 정규화한 글이 같거나 · 앞 3글자 이상이 같고 짧은 쪽의 절반 이상이 같거나 짧은 쪽이 통째로 앞부분이면 같은 것
+function normTask(s) { return String(s).replace(/^\d{1,2}:\d{2}\s*/, '').replace(/\s+/g, '').toLowerCase(); }
+function taskScore(a, b) {
+  if (a === b) return 1e6;
+  const x = normTask(a), y = normTask(b); if (!x || !y) return 0; if (x === y) return 5e5;
+  const m = Math.min(x.length, y.length); let i = 0; while (i < m && x[i] === y[i]) i++;
+  return (i >= 3 && i >= Math.ceil(m / 2)) || (i === m && m >= 2) ? i : 0;   // 짧은 글이 통째로 앞부분이면(2글자 이상) 같은 것
+}
+function pickTask(items, t, used) {
+  let best = null, bs = 0;
+  for (const x of items) { if (used.has(x)) continue; const sc = taskScore(x.t, t); if (sc > bs) { bs = sc; best = x; } }
+  return best;
+}
+
 // ---- 반영 규칙: 메모에서 "바뀐 것"만 Tempo 에 반영 (Tempo 에서 한 완료·삭제를 되돌리지 않음)
 function applySection(doc, sec, prev) {
   let list = doc.lists.find(l => String(l.name).slice(0, 6) === sec.key), changed = 0;
   if (!list) { list = { id: 'd' + sec.key, name: sec.name, items: [] }; doc.lists.unshift(list); changed++; }
   else if (list.name !== sec.name) { list.name = sec.name; changed++; }
   const activeCount = () => list.items.filter(x => !x.d).length;
+  const used = new Set(), usedPv = new Set();
   for (const q of sec.items) {
-    const ex = list.items.find(x => x.t === q.t), pv = prev && prev.find(x => x.t === q.t);
+    const ex = pickTask(list.items, q.t, used), pv = prev ? pickTask(prev, q.t, usedPv) : null;
+    if (ex) used.add(ex); if (pv) usedPv.add(pv);
+    if (ex && ex.t !== q.t && pv && pv.t !== q.t) { ex.t = q.t; changed++; }          // 메모에서 글을 고쳤다 → 같은 항목의 글만 고침 (Tempo 에서 고친 글은 메모가 그대로면 유지)
     if (!ex) {
       if (pv) continue;                                  // 전에 본 항목인데 Tempo 에 없다 = Tempo 에서 지웠다 → 되살리지 않음
       const it = { id: crypto.randomBytes(5).toString('hex'), t: q.t, d: q.d };

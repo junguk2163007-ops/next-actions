@@ -276,7 +276,7 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
 (function(){
 'use strict';
 var RH=64, TH_ADD=56, TH_BACK=132, SW_TH=92, RESIST=0.55;
-var VER='2026-12-12.1';
+var VER='2026-12-13.1';
 var LS='next-actions-v1', LS_SND='next-actions-sound', LS_VIEW='next-actions-view';
 var $=function(s){return document.querySelector(s)};
 var scroller=$('#scroller'), stage=$('#stage'), listEl=$('#list'), tailTx=$('#tailtx'), clrBtn=$('#clr'),
@@ -903,11 +903,24 @@ function parseSections(raw){     // 날짜 구간(261211.금 …) 단위로 나�
   });
   return secs;
 }
+/* 같은 할 일 판단: 글을 조금 고쳐도(맨 앞 시각·공백 무시, 앞 3글자 이상이 같고 짧은 쪽의 절반 이상이 같거나 짧은 쪽이 통째로 앞부분이면) 새 항목으로 만들지 않음 */
+function normTask(s){return String(s).replace(/^\d{1,2}:\d{2}\s*/,'').replace(/\s+/g,'').toLowerCase()}
+function taskScore(a,b){
+  if(a===b) return 1e6;
+  var x=normTask(a), y=normTask(b);if(!x||!y) return 0;if(x===y) return 5e5;
+  var m=Math.min(x.length,y.length), i=0;while(i<m&&x[i]===y[i]) i++;
+  return (i>=3&&i>=Math.ceil(m/2))||(i===m&&m>=2)?i:0;
+}
+function pickTask(items,t,used){
+  var best=null, bs=0;
+  items.forEach(function(x){if(used.indexOf(x)>=0) return;var sc=taskScore(x.t,t);if(sc>bs){bs=sc;best=x}});
+  return best;
+}
 function applyItems(l,items){
-  var added=0, changed=0;
+  var added=0, changed=0, used=[];
   items.forEach(function(q){
-    var ex=l.items.find(function(x){return x.t===q.t});
-    if(ex){if(!!ex.d!==q.d){flipItem(l,ex.id);changed++;}}
+    var ex=pickTask(l.items,q.t,used);
+    if(ex){used.push(ex);if(ex.t!==q.t){ex.t=q.t.slice(0,200);changed++;}if(!!ex.d!==q.d){flipItem(l,ex.id);changed++;}}
     else{var it={id:uid(),t:q.t.slice(0,200),d:q.d};if(q.d) l.items.push(it); else l.items.splice(l.items.filter(function(x){return !x.d}).length,0,it);added++;}
   });
   return [added,changed];
@@ -951,12 +964,7 @@ $('#shTxtImp').addEventListener('click',function(){
   var l=p.name?S.lists.find(function(x){return x.name===p.name}):textList(), made=false;
   snap('텍스트를 반영했어요');
   if(!l){l={id:uid(),name:p.name.slice(0,200)||'가져온 목록',items:[]};S.lists.push(l);made=true;}
-  var added=0, changed=0;
-  p.items.forEach(function(q){
-    var ex=l.items.find(function(x){return x.t===q.t});
-    if(ex){if(!!ex.d!==q.d){flipItem(l,ex.id);changed++;}}
-    else{var it={id:uid(),t:q.t.slice(0,200),d:q.d};if(q.d) l.items.push(it); else l.items.splice(l.items.filter(function(x){return !x.d}).length,0,it);added++;}
-  });
+  var r2=applyItems(l,p.items), added=r2[0], changed=r2[1];
   commit();render();
   closeSheet();
   toastTx.textContent='"'+l.name+'"'+(made?' 새 목록 · ':' · ')+'추가 '+added+'개 · 완료 상태 변경 '+changed+'개';

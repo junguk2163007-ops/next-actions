@@ -56,6 +56,10 @@ const fs = require('fs'), path = require('path');
   const G = await listOf('장보기'); assert(G && G.items.length === 2 && G.items[1].d, '새 목록 생성');
   // 되돌리기
   await p.click('#undo'); await p.waitForTimeout(300); assert(!(await listOf('장보기')), '텍스트 반영 되돌리기');
+  await p.click('#sync'); await p.click('#shMore summary'); await p.fill('#shBox', '# 장보기 · 2026-12-11\n- [ ] 우유\n- [x] 계란\n'); await p.click('#shTxtImp'); await p.waitForTimeout(400);
+  // 글을 조금 고친 줄은 새 항목이 아니라 같은 항목의 글만 고침 (앞 글자가 비슷하면 같은 일)
+  await p.click('#sync'); await p.click('#shMore summary'); await p.fill('#shBox', '# 장보기 · 2026-12-11\n- [ ] 우유 두 개\n- [x] 계란\n'); await p.click('#shTxtImp'); await p.waitForTimeout(400);
+  const G2 = await listOf('장보기'); assert(G2.items.length === 2 && G2.items.some(x => x.t === '우유 두 개') && !G2.items.some(x => x.t === '우유'), '비슷한 줄은 같은 항목으로 보고 글만 고침: ' + JSON.stringify(G2.items.map(x => x.t)));
 
   // 2b) 심플노트 날짜 구간 형식: 오늘 날짜 구간만 같은 날짜 목록에 반영 (✅ 줄 = 완료, 💡 줄에서 구간 끝)
   const key = await p.evaluate(() => { const d = new Date(), z = n => (n < 10 ? '0' : '') + n; return z(d.getFullYear() % 100) + z(d.getMonth() + 1) + z(d.getDate()); });

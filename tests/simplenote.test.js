@@ -74,6 +74,22 @@ let base;
   noteHtml = mkNote({ today: span(0, '19:00 짬뽕', '    ') + span(1, '전구', '    ') + '    ✅교육자료<br>\n' + span(0, '새로 적은 일', '    '), tomorrow: span(0, '내일 일', '    ') });
   await run(); d = doc(); assert(!d.lists.find(l => l.name.startsWith(KEY)).items.find(x => x.t === '19:00 짬뽕').d, '메모에서 완료를 취소하면 반영');
 
+  // 4b) 메모에서 글을 조금 고쳐도 새 항목을 만들지 않고 같은 항목의 글만 고침 (앞 글자가 비슷하면 같은 일 · 시각 수정도 같은 일)
+  d = doc(); const nBefore = d.lists.find(l => l.name.startsWith(KEY)).items.length;
+  noteHtml = mkNote({ today: span(0, '20:00 짬뽕', '    ') + span(1, '전구', '    ') + '    ✅교육자료<br>\n' + span(0, '새로 적은 일 수정함', '    '), tomorrow: span(0, '내일 일', '    ') });
+  await run(); d = doc(); const L5 = d.lists.find(l => l.name.startsWith(KEY));
+  assert.strictEqual(L5.items.length, nBefore, '고친 줄이 새 항목으로 늘어나지 않음: ' + L5.items.map(x => x.t));
+  assert(L5.items.some(x => x.t === '20:00 짬뽕') && !L5.items.some(x => x.t === '19:00 짬뽕'), '시각만 고친 줄은 같은 항목의 글만 바뀜');
+  assert(L5.items.some(x => x.t === '새로 적은 일 수정함') && !L5.items.some(x => x.t === '새로 적은 일'), '뒤를 덧붙여 고친 줄도 같은 항목');
+  // Tempo 에서 고친 글은 메모가 그대로면 유지하고, 새 항목도 만들지 않음
+  d = doc(); d.lists.find(l => l.name.startsWith(KEY)).items.find(x => x.t === '교육자료').t = '교육자료 초안';
+  files['next-actions.json'] = { sha: 's' + shaN++, content: JSON.stringify(d) };
+  await run(); d = doc(); const L6 = d.lists.find(l => l.name.startsWith(KEY));
+  assert(L6.items.some(x => x.t === '교육자료 초안') && !L6.items.some(x => x.t === '교육자료') && L6.items.length === nBefore, 'Tempo 에서 고친 글 유지 · 중복 없음');
+  // 앞이 전혀 다르면 다른 일 (새 항목)
+  noteHtml = mkNote({ today: span(0, '20:00 짬뽕', '    ') + span(1, '전구', '    ') + '    ✅교육자료<br>\n' + span(0, '새로 적은 일 수정함', '    ') + span(0, '완전히 다른 할 일', '    '), tomorrow: span(0, '내일 일', '    ') });
+  await run(); d = doc(); assert.strictEqual(d.lists.find(l => l.name.startsWith(KEY)).items.length, nBefore + 1, '다른 글은 새 항목');
+
   // 5) 앱이 같은 순간에 저장해 충돌(409)해도 다시 읽고 재시도
   noteHtml = mkNote({ today: span(0, '충돌 테스트 줄', '    ') + span(0, '19:00 짬뽕', '    '), tomorrow: '' }); putConflict = 2;
   r = await run(); assert.strictEqual(r.code, 0, r.out); assert(doc().lists.find(l => l.name.startsWith(KEY)).items.some(x => x.t === '충돌 테스트 줄'), '충돌 후 재시도로 반영');
