@@ -1,4 +1,4 @@
-// 설정 화면 (Clear 처럼 색 막대 한 줄 = 설정 하나): 테마 · 소리 · 진동 · 날짜 목록 · 동기화 열기 · 사용법
+// 설정 화면 (Clear 처럼 색 막대 한 줄 = 설정 하나): 테마 · 소리 · 진동 · 동기화 열기 · 사용법
 const { serve, launch } = require('./lib');
 const assert = require('assert');
 (async () => {
@@ -17,7 +17,7 @@ const assert = require('assert');
   // 열기 · 구성
   await p.click('#cfgBtn'); await p.waitForSelector('#cfg.on');
   const ids = await p.$$eval('.crow', l => l.map(x => x.dataset.id));
-  assert.deepStrictEqual(ids, ['theme', 'sound', 'haptic', 'date', 'sync', 'help'], '설정 줄: ' + ids);
+  assert.deepStrictEqual(ids, ['theme', 'sound', 'haptic', 'sync', 'help'], '설정 줄: ' + ids);
   assert.strictEqual(await bg('.crow[data-id="theme"]'), 'rgb(236, 52, 76)', '첫 줄은 테마 첫 색(불꽃)');
   const rowH = await p.$eval('.crow', e => e.getBoundingClientRect().height); assert(rowH >= 56, '줄 높이 ' + rowH);
   await p.keyboard.press('n'); assert((await p.$$('#cfg.on')).length === 1 && !(await p.$('#list input')), '설정이 열려 있는 동안 단축키로 항목이 생기지 않음');
@@ -39,11 +39,9 @@ const assert = require('assert');
   await p.click('.crow[data-id="sound"]'); assert.strictEqual(await val('sound'), '꺼짐'); assert.strictEqual(await p.getAttribute('#snd', 'aria-pressed'), 'false', '위 소리 버튼과 같은 상태');
   await p.click('.crow[data-id="sound"]'); assert.strictEqual(await val('sound'), '켜짐');
 
-  // 진동 · 날짜별 목록 자동
+  // 진동
   assert.strictEqual(await val('haptic'), '켜짐'); await p.click('.crow[data-id="haptic"]'); assert.strictEqual(await val('haptic'), '꺼짐'); assert.strictEqual(await ls('next-actions-haptic'), '0');
   await p.click('.crow[data-id="haptic"]'); assert.strictEqual(await ls('next-actions-haptic'), '1');
-  assert.strictEqual(await val('date'), '켜짐'); await p.click('.crow[data-id="date"]'); assert.strictEqual(await val('date'), '꺼짐'); assert.strictEqual(await ls('next-actions-autodate'), '0');
-  await p.click('.crow[data-id="date"]'); assert.strictEqual(await val('date'), '켜짐');
 
   // 사용법 펼치기 · 키보드(↑↓ 이동, Esc 닫기)
   await p.click('.crow[data-id="help"]'); assert(/밀면 삭제/.test(await p.textContent('#cfgNote')), '사용법이 펼쳐짐');
