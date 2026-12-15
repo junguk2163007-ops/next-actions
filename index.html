@@ -167,6 +167,10 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
 .crow .sw i{width:10px;height:10px;border-radius:50%;display:block;box-shadow:0 0 0 1.5px rgba(255,255,255,.55)}
 .cnote{padding:16px 24px 6px;font-size:12.5px;line-height:1.75;color:#6e6e73;white-space:pre-line}
 .cnote:empty{display:none}
+.aday{padding:18px 24px 6px;font-size:13px;font-weight:600;color:#c7c7cc}
+.arow{display:flex;align-items:baseline;gap:10px;padding:12px 24px;font-size:16px;color:#8e8e93;border-bottom:1px solid #1c1c1e}
+.arow .at{flex:1;min-width:0;overflow-wrap:anywhere}
+.arow small{flex:none;color:#58585d;font-size:12px}
 #cfgVer{font-size:11px;color:#48484a;text-align:center;padding:14px 0 0}
 #cfgBtn svg{display:block}
 @media (min-width:600px){#sheet{align-items:center}#panel{border-radius:24px;border-bottom:1px solid rgba(255,255,255,.07)}}
@@ -273,7 +277,7 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
 (function(){
 'use strict';
 var RH=64, TH_ADD=56, TH_BACK=132, SW_TH=92, RESIST=0.55;
-var VER='2026-12-13.2';
+var VER='2026-12-15.1';
 var LS='next-actions-v1', LS_SND='next-actions-sound', LS_VIEW='next-actions-view';
 var $=function(s){return document.querySelector(s)};
 var scroller=$('#scroller'), stage=$('#stage'), listEl=$('#list'), tailTx=$('#tailtx'), clrBtn=$('#clr'),
@@ -1281,6 +1285,7 @@ function cfgRows(){
     {id:'sound',t:'소리',v:sndMode==='loud'?'켜짐':sndMode==='follow'?'무음 스위치 따름':'꺼짐',act:function(){sndBtn.click()}},
     {id:'haptic',t:'진동',v:hapticOn()?'켜짐':'꺼짐',act:function(){var on=!hapticOn();try{localStorage.setItem(LS_HAP,on?'1':'0')}catch(e){}if(on) haptic();}}
   ];
+  if(gh&&!artifactSync) rows.push({id:'archive',t:'완료 기록',v:'›',act:function(){openArchive()}});
   rows.push({id:'sync',t:'동기화 · 알림 · 위젯',v:'›',act:function(){closeCfg();openSheet()}});
   rows.push({id:'help',t:'사용법',v:cfgHelp?'접기':'›',act:function(){cfgHelp=!cfgHelp}});
   return rows;
@@ -1301,10 +1306,46 @@ function setTheme(i){
   themeIx=i;RAMP=THEMES[i].r;try{localStorage.setItem(LS_THEME,String(i))}catch(e){}
   render();if(typeof pipRender==='function'&&pipWin) try{pipRender()}catch(e){}
 }
-function openCfg(){cfgOpen=true;cfgHelp=false;cfg.classList.add('on');cfgRender();var f=cfgList.querySelector('.crow');if(f) try{f.focus({preventScroll:true})}catch(e){}}
+/* 완료 기록: 매일 새벽 4시에 비공개 저장소 archive/YYYY-MM.json 으로 보관되는 완료 항목을 날짜별로 보여 줌 (이번 달 + 지난달) */
+var cfgMode='';
+function setCfgMode(m){cfgMode=m;$('#cfgT').textContent=m==='archive'?'완료 기록':'설정';}
+function monthStr(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)}
+function loadArchive(){
+  var now=new Date(), ms=[monthStr(now),monthStr(new Date(now.getFullYear(),now.getMonth()-1,1))];
+  return Promise.all(ms.map(function(m){
+    return fetch('https://api.github.com/repos/'+gh.o+'/'+gh.r+'/contents/archive/'+m+'.json',{headers:ghHead(),cache:'no-store'}).then(function(r){
+      if(r.status===404) return [];
+      if(!r.ok) throw new Error('불러오지 못했어요 ('+r.status+')');
+      return r.json().then(function(j){
+        var bin=atob(String(j.content||'').replace(/\s/g,'')), u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+        var o=JSON.parse(new TextDecoder().decode(u));return o&&o.records||[];
+      });
+    });
+  })).then(function(a){return a[0].concat(a[1])});
+}
+function dayLabel(k){var d=new Date(2000+ +k.slice(0,2),+k.slice(2,4)-1,+k.slice(4,6));return (d.getMonth()+1)+'월 '+d.getDate()+'일 ('+DAYS[d.getDay()]+')'}
+function archiveRender(recs){
+  var days={}, order=[];
+  recs.forEach(function(r){if(!days[r.day]){days[r.day]=[];order.push(r.day)}days[r.day].push(r)});
+  order.sort().reverse();
+  cfgList.textContent='';
+  if(!order.length){var n=document.createElement('div');n.className='cnote';n.textContent='아직 보관된 기록이 없어요.\n매일 새벽 4시(한국 시간)가 지나면, 완료한 일이 여기로 옮겨지고 목록에서는 지워져요.';cfgList.appendChild(n);return}
+  order.forEach(function(k){
+    var h=document.createElement('div');h.className='aday';h.textContent=dayLabel(k)+' · '+days[k].length+'개';cfgList.appendChild(h);
+    days[k].forEach(function(r){var row=document.createElement('div');row.className='arow';var t=document.createElement('span');t.className='at';t.textContent=r.t;var sm=document.createElement('small');sm.textContent=r.list;row.appendChild(t);row.appendChild(sm);cfgList.appendChild(row)});
+  });
+  var f=document.createElement('div');f.className='cnote';f.textContent='이번 달과 지난달 기록만 보여요. 전체 기록은 내 비공개 저장소의 archive 폴더에 달마다 파일로 쌓여 있어요.';cfgList.appendChild(f);
+}
+function openArchive(){
+  setCfgMode('archive');
+  cfgList.innerHTML='<div class="cnote">불러오는 중…</div>';
+  loadArchive().then(function(r){if(cfgOpen&&cfgMode==='archive') archiveRender(r)},function(e){if(cfgOpen&&cfgMode==='archive'){cfgList.innerHTML='<div class="cnote"></div>';cfgList.firstChild.textContent=(e&&e.message)||'불러오지 못했어요'}});
+}
+function cfgBackStep(){if(cfgMode){setCfgMode('');cfgRender()}else closeCfg()}
+function openCfg(){setCfgMode('');cfgOpen=true;cfgHelp=false;cfg.classList.add('on');cfgRender();var f=cfgList.querySelector('.crow');if(f) try{f.focus({preventScroll:true})}catch(e){}}
 function closeCfg(){cfgOpen=false;cfg.classList.remove('on');try{document.activeElement&&document.activeElement.blur()}catch(e){}}
 $('#cfgBtn').addEventListener('click',openCfg);
-$('#cfgBack').addEventListener('click',closeCfg);
+$('#cfgBack').addEventListener('click',cfgBackStep);
 cfgList.addEventListener('click',function(e){
   var b=e.target.closest&&e.target.closest('.crow');if(!b) return;
   var r=cfgRows().filter(function(x){return x.id===b.dataset.id})[0];if(!r) return;
@@ -1520,7 +1561,7 @@ undoBtn.addEventListener('click',undo);
 document.addEventListener('keydown',function(e){
   if(sheetOpen){if(e.key==='Escape'){e.preventDefault();closeSheet();}return;}
   if(cfgOpen){
-    if(e.key==='Escape'){e.preventDefault();closeCfg();}
+    if(e.key==='Escape'){e.preventDefault();cfgBackStep();}
     else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
       var rs=[].slice.call(cfgList.querySelectorAll('.crow')), ci=rs.indexOf(document.activeElement), ni=e.key==='ArrowDown'?ci+1:ci-1;
       e.preventDefault();if(rs.length) rs[Math.max(0,Math.min(rs.length-1,ni<0&&ci<0?0:ni))].focus();

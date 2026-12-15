@@ -25,3 +25,9 @@ jobs:
           SIMPLENOTE_URL: ${{ secrets.SIMPLENOTE_URL }}
           DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
         run: node tools/simplenote-pull.js
+      # 완료한 할 일을 하루에 한 번(새벽 4시 이후 첫 실행) 비공개 저장소 archive/ 에 보관하고 Tempo 에서 지움. 끄려면 저장소 Variables 에 ARCHIVE=off
+      - name: archive
+        if: ${{ always() && vars.ARCHIVE != 'off' }}
+        env:
+          DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
+        run: node tools/archive-done.js

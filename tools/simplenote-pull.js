@@ -142,5 +142,5 @@ async function main() {
   }
   throw new Error('저장 충돌이 계속돼서 이번엔 건너뜀');
 }
-module.exports = { noteLines, parseSections, applyWindow, pickTask, dowOf, addDays };
+module.exports = { noteLines, parseSections, applyWindow, pickTask, dowOf, addDays, getFile, putFile };
 if (require.main === module) main().then(c => process.exit(c), e => { console.error('실패:', e.message); process.exit(1); });
