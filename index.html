@@ -277,7 +277,7 @@ body.inlist #title:hover,body.inlist #title:focus-visible{text-decoration:underl
 (function(){
 'use strict';
 var RH=64, TH_ADD=56, TH_BACK=132, SW_TH=92, RESIST=0.55;
-var VER='2026-12-15.1';
+var VER='2026-12-18.1';
 var LS='next-actions-v1', LS_SND='next-actions-sound', LS_VIEW='next-actions-view';
 var $=function(s){return document.querySelector(s)};
 var scroller=$('#scroller'), stage=$('#stage'), listEl=$('#list'), tailTx=$('#tailtx'), clrBtn=$('#clr'),
@@ -682,13 +682,25 @@ function today(){var d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+
 function notifSupported(){return typeof Notification!=='undefined'}
 function notifEnabled(){try{return localStorage.getItem(LS_NOTIF)==='1'&&notifSupported()&&Notification.permission==='granted'}catch(e){return false}}
 function notifListId(){var id=null;try{id=localStorage.getItem(LS_NOTIF_LIST)}catch(e){}return listById(id)?id:(S.lists[0]&&S.lists[0].id)}
+/* 알림에는 긴 목록 전체 대신 남은 할 일 중 2개만 무작위로 (길면 잘림). 고른 2개는 그대로 두다가, 끝내거나 지우면 그 자리만 새로 뽑고,
+   앱을 열 때·화면으로 돌아올 때·열려 있는 동안 10분마다 새로 뽑음 */
+var NOTIF_N=2, notifPick=[], notifPickList=null;
+function notifChoose(act,lid){
+  if(notifPickList!==lid){notifPick=[];notifPickList=lid}
+  var byId={};act.forEach(function(x){byId[x.id]=x});
+  notifPick=notifPick.filter(function(id){return byId[id]});
+  var rest=act.filter(function(x){return notifPick.indexOf(x.id)<0});
+  while(notifPick.length<NOTIF_N&&rest.length){var k=Math.floor(Math.random()*rest.length);notifPick.push(rest.splice(k,1)[0].id)}
+  return notifPick.map(function(id){return byId[id]});
+}
+function notifCut(t){t=String(t);return t.length>40?t.slice(0,39)+'…':t}
 function notifPayload(){
   var l=listById(notifListId());if(!l) return null;
   var act=l.items.filter(function(x){return !x.d});
-  var MAX=8, lines=act.slice(0,MAX).map(function(x,i){return (i+1)+'  '+x.t});
-  if(act.length>MAX) lines.push('… 외 '+(act.length-MAX)+'개');
-  return {title:l.name+(act.length?' · '+act.length+'개':''),body:act.length?lines.join('\n'):'할 일을 모두 끝냈어요'};
+  var pick=notifChoose(act,l.id);
+  return {title:l.name+(act.length?' · 남은 '+act.length+'개':''),body:act.length?pick.map(function(x){return '• '+notifCut(x.t)}).join('\n'):'할 일을 모두 끝냈어요'};
 }
+function notifReshuffle(){notifPick=[];notifPush(true)}
 var notifTimer=0, notifLast='';
 function notifShow(p){
   var opts={body:p.body,tag:'tempo-list',silent:true,renotify:false,requireInteraction:true,icon:'icons/icon-192.png',badge:'icons/icon-192.png'};
@@ -707,6 +719,9 @@ function notifPush(force){
     var key=JSON.stringify(p);if(!force&&key===notifLast) return;notifLast=key;notifShow(p);
   },force?0:700);
 }
+window.addEventListener('focus',function(){if(notifEnabled()) notifReshuffle()});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&notifEnabled()) notifReshuffle()});
+setInterval(function(){if(!document.hidden&&notifEnabled()) notifReshuffle()},600000);
 function notifClear(){
   notifLast='';
   try{navigator.serviceWorker.getRegistration().then(function(r){return r&&r.getNotifications({tag:'tempo-list'})}).then(function(ns){(ns||[]).forEach(function(n){n.close()})}).catch(function(){})}catch(e){}
@@ -1268,7 +1283,7 @@ function note(msg){     /* 잠깐 뜨는 안내 (되돌리기 버튼 없음) */
   clearTimeout(toastTimer);clearTimeout(noteTimer);
   noteTimer=setTimeout(function(){toastEl.classList.remove('on');},2400);
 }
-window.__na={sfx:sfx,age:function(ms){lastAct-=ms;lastTouch-=ms},autoPull:function(){lastPull=0;pullNote(false)}};   /* 테스트용: 효과음 렌더 분석(tests/sound.test.js) */
+window.__na={reshuffle:function(){notifReshuffle()},sfx:sfx,age:function(ms){lastAct-=ms;lastTouch-=ms},autoPull:function(){lastPull=0;pullNote(false)}};   /* 테스트용: 효과음 렌더 분석(tests/sound.test.js) */
 sndBtn.addEventListener('click',function(){
   sndMode=sndMode==='loud'?'follow':sndMode==='follow'?'off':'loud';
   try{localStorage.setItem(LS_SND2,sndMode)}catch(e){}
